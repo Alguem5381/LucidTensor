@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 using LucidTensor.IO.Interfaces;
@@ -9,10 +10,22 @@ public class CsvDatasetLoader : IDatasetLoader<DatasetSample>
 {
     private readonly bool _hasHeader;
     private readonly int _inputCount;
+    private readonly int _targetCount;
 
-    public CsvDatasetLoader(int inputCount, bool hasHeader = true)
+    public CsvDatasetLoader(int inputCount, int targetCount = 1, bool hasHeader = true)
     {
+        if (inputCount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(inputCount));
+        }
+
+        if (targetCount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(targetCount));
+        }
+
         _inputCount = inputCount;
+        _targetCount = targetCount;
         _hasHeader = hasHeader;
     }
 
@@ -21,13 +34,15 @@ public class CsvDatasetLoader : IDatasetLoader<DatasetSample>
     {
         if (!File.Exists(filePath))
         {
-            yield break;
+            throw new FileNotFoundException("Arquivo CSV não encontrado.", filePath);
         }
 
         using StreamReader reader = new(filePath);
+        int lineNumber = 0;
 
         if (_hasHeader && !reader.EndOfStream)
         {
+            lineNumber++;
             await reader.ReadLineAsync(cancellationToken);
         }
 
@@ -35,6 +50,7 @@ public class CsvDatasetLoader : IDatasetLoader<DatasetSample>
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            lineNumber++;
             string? line = await reader.ReadLineAsync(cancellationToken);
             if (string.IsNullOrWhiteSpace(line))
             {
@@ -42,26 +58,39 @@ public class CsvDatasetLoader : IDatasetLoader<DatasetSample>
             }
 
             string[] values = line.Split(',');
-            if (values.Length != _inputCount)
+            if (values.Length != checked(_inputCount + _targetCount))
             {
-                continue;
+                throw new FormatException($"Quantidade de colunas inválida na linha {lineNumber}.");
             }
 
-
-            double[] inputs = new double[_inputCount];
-            for (int i = 0; i < _inputCount; i++)
-            {
-                double.TryParse(values[i], out inputs[i]);
-            }
-
-            int targetCount = values.Length / _inputCount;
-            double[] targets = new double[targetCount];
-            for (int i = 0; i < targetCount; i++)
-            {
-                double.TryParse(values[_inputCount + i], out targets[i]);
-            }
+            double[] inputs = ParseSlice(values, 0, _inputCount, lineNumber);
+            double[] targets = ParseSlice(values, _inputCount, _targetCount, lineNumber);
 
             yield return new DatasetSample { Inputs = inputs, Targets = targets };
         }
+    }
+
+    private static double[] ParseSlice(string[] values, int startIndex, int count, int lineNumber)
+    {
+        double[] result = new double[count];
+        for (int i = 0; i < count; i++)
+        {
+            result[i] = ParseValue(values[startIndex + i], startIndex + i, lineNumber);
+        }
+
+        return result;
+    }
+
+    private static double ParseValue(string text, int columnIndex, int lineNumber)
+    {
+        if (!double.TryParse(text, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out double value)
+            || !double.IsFinite(value))
+        {
+            throw new FormatException(
+                $"Valor inválido na linha {lineNumber}, coluna {columnIndex + 1}: {text}");
+        }
+
+        return value;
     }
 }
