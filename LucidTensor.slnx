@@ -28,9 +28,5 @@
     <Project Path="hosts/LucidTensor.UI.Android/LucidTensor.UI.Android.csproj">
       <Deploy />
     </Project>
-    
-    <Project Path="hosts/LucidTensor.UI.iOS/LucidTensor.UI.iOS.csproj">
-      <Deploy />
-    </Project>
   </Folder>
 </Solution>
