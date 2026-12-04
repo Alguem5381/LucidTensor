@@ -1,11 +1,15 @@
 namespace LucidTensor.Core;
 
-/// <summary>A persistent registry of parameter tensors and child modules, independent of execution graphs.</summary>
+/// <summary>A base class for grouping trainable parameters and child modules.</summary>
 public abstract class Module
 {
     private readonly Dictionary<string, Tensor> _parameters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Module> _modules = new(StringComparer.Ordinal);
 
+    /// <summary>Registers a leaf tensor as a trainable parameter and enables gradient tracking on it.</summary>
+    /// <param name="name">A nonempty name unique among this module's parameters and child modules.</param>
+    /// <param name="tensor">The leaf tensor to register. Registering the same name again requires the same instance.</param>
+    /// <returns>The registered tensor.</returns>
     protected Tensor RegisterParameter(string name, Tensor tensor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -25,6 +29,10 @@ public abstract class Module
         return tensor;
     }
 
+    /// <summary>Registers a child module under a local name.</summary>
+    /// <param name="name">A nonempty name unique among this module's parameters and child modules.</param>
+    /// <param name="module">The child to register. Registering the same name again requires the same instance.</param>
+    /// <returns>The registered module.</returns>
     protected T RegisterModule<T>(string name, T module) where T : Module
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -42,6 +50,11 @@ public abstract class Module
         return module;
     }
 
+    /// <summary>Returns each parameter once across this module and its descendants.</summary>
+    /// <remarks>
+    /// Visits local parameters first, then child modules in reverse registration order, depth first.
+    /// Shared modules and cycles are visited once; shared tensors appear only once in the result.
+    /// </remarks>
     public IReadOnlyList<Tensor> Parameters()
     {
         var result = new List<Tensor>();

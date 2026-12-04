@@ -6,14 +6,20 @@ public sealed partial class Tensor
 {
     internal int Version { get; private set; }
 
+    /// <summary>Whether this tensor participates in gradient computation when recording is enabled.</summary>
     public bool RequiresGrad { get; private set; }
+    /// <summary>Whether this tensor has no recorded creating operation.</summary>
     public bool IsLeaf => Creator is null;
 
+    /// <summary>The operation that created this tensor, or null when no operation was recorded.</summary>
     public OperationRecord? Creator { get; private set; }
 
-    /// <summary>Accumulated gradient for leaves. Intermediate gradients are local to Backward.</summary>
+    /// <summary>The accumulated gradient for a leaf tensor, or null before accumulation or after <see cref="ZeroGrad"/>.</summary>
+    /// <remarks>Intermediate tensor gradients are available only in snapshots captured during backward.</remarks>
     public Tensor? Grad { get; private set; }
 
+    /// <summary>Enables gradient tracking on this leaf tensor and returns the same instance.</summary>
+    /// <exception cref="InvalidOperationException">The tensor has a recorded creating operation.</exception>
     public Tensor RequireGradient()
     {
         if (!IsLeaf)
@@ -23,11 +29,19 @@ public sealed partial class Tensor
         return this;
     }
 
+    /// <summary>Returns an independent copy of the values with no gradient tracking, gradient, or creating operation.</summary>
     public Tensor Detach() => new(_shape, _data);
 
+    /// <summary>Clears this tensor's stored gradient so the next backward pass starts fresh.</summary>
     public void ZeroGrad() => Grad = null;
 
-    /// <summary>Explicit update of a leaf, permitted only inside NoGrad.</summary>
+    /// <summary>Updates this leaf tensor in place by adding <paramref name="alpha"/> times <paramref name="other"/>.</summary>
+    /// <param name="other">The update tensor, with exactly the same shape.</param>
+    /// <param name="alpha">A finite scale factor for the update.</param>
+    /// <remarks>
+    /// Requires an active <see cref="Autograd.NoGrad"/> scope. Finish backward before updating a tensor
+    /// saved by an operation; otherwise that operation's next backward pass will fail validation.
+    /// </remarks>
     public void AddInPlace(Tensor other, float alpha = 1f)
     {
         ArgumentNullException.ThrowIfNull(other);

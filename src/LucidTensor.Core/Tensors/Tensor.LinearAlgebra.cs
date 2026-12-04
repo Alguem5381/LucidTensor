@@ -5,6 +5,10 @@ namespace LucidTensor.Core;
 public sealed partial class Tensor
 {
     /// <summary>Rank-2 matrix multiplication, or elementwise multiplication when either operand is rank zero.</summary>
+    /// <param name="a">The left matrix of shape [m, n], or a scalar.</param>
+    /// <param name="b">The right matrix of shape [n, p], or a scalar.</param>
+    /// <returns>A matrix of shape [m, p], or the nonscalar operand's shape when scaling.</returns>
+    /// <remarks>Vector products use <see cref="Dot"/>. Elementwise products use <see cref="MultiplyElements"/>.</remarks>
     public static Tensor operator *(Tensor a, Tensor b)
     {
         ArgumentNullException.ThrowIfNull(a);
@@ -40,6 +44,8 @@ public sealed partial class Tensor
             g => [g * b.Transpose(), a.Transpose() * g]);
     }
 
+    /// <summary>Returns a rank-two tensor with rows and columns exchanged.</summary>
+    /// <exception cref="InvalidOperationException">This tensor does not have rank two.</exception>
     public Tensor Transpose()
     {
         if (Rank != 2)
@@ -56,6 +62,9 @@ public sealed partial class Tensor
         return Record(new Tensor([cols, rows], data), "Transpose", [this], g => [g.Transpose()]);
     }
 
+    /// <summary>Returns the scalar dot product of two rank-one vectors of equal length.</summary>
+    /// <param name="other">The vector to multiply with this vector.</param>
+    /// <exception cref="ArgumentException">Either operand is not rank one, or their lengths differ.</exception>
     public Tensor Dot(Tensor other)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -74,6 +83,7 @@ public sealed partial class Tensor
             g => [other.MultiplyElements(g), MultiplyElements(g)]);
     }
 
+    /// <summary>Returns the sum of all elements as a rank-zero tensor.</summary>
     public Tensor Sum()
     {
         double sum = _data.Aggregate<float, double>(0, (current, value) => current + value);
