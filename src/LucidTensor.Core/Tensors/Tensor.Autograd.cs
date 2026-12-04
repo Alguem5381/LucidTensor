@@ -1,17 +1,25 @@
+using LucidTensor.Core.Diagnostics;
+
 namespace LucidTensor.Core;
 
 public sealed partial class Tensor
 {
     internal int Version { get; private set; }
 
+    /// <summary>Whether this tensor participates in gradient computation when recording is enabled.</summary>
     public bool RequiresGrad { get; private set; }
+    /// <summary>Whether this tensor has no recorded creating operation.</summary>
     public bool IsLeaf => Creator is null;
 
+    /// <summary>The operation that created this tensor, or null when no operation was recorded.</summary>
     public OperationRecord? Creator { get; private set; }
 
-    /// <summary>Accumulated gradient for leaves. Intermediate gradients are local to Backward.</summary>
+    /// <summary>The accumulated gradient for a leaf tensor, or null before accumulation or after <see cref="ZeroGrad"/>.</summary>
+    /// <remarks>Intermediate tensor gradients are available only in snapshots captured during backward.</remarks>
     public Tensor? Grad { get; private set; }
 
+    /// <summary>Enables gradient tracking on this leaf tensor and returns the same instance.</summary>
+    /// <exception cref="InvalidOperationException">The tensor has a recorded creating operation.</exception>
     public Tensor RequireGradient()
     {
         if (!IsLeaf)
@@ -21,11 +29,19 @@ public sealed partial class Tensor
         return this;
     }
 
+    /// <summary>Returns an independent copy of the values with no gradient tracking, gradient, or creating operation.</summary>
     public Tensor Detach() => new(_shape, _data);
 
+    /// <summary>Clears this tensor's stored gradient so the next backward pass starts fresh.</summary>
     public void ZeroGrad() => Grad = null;
 
-    /// <summary>Explicit update of a leaf, permitted only inside NoGrad.</summary>
+    /// <summary>Updates this leaf tensor in place by adding <paramref name="alpha"/> times <paramref name="other"/>.</summary>
+    /// <param name="other">The update tensor, with exactly the same shape.</param>
+    /// <param name="alpha">A finite scale factor for the update.</param>
+    /// <remarks>
+    /// Requires an active <see cref="Autograd.NoGrad"/> scope. Finish backward before updating a tensor
+    /// saved by an operation; otherwise that operation's next backward pass will fail validation.
+    /// </remarks>
     public void AddInPlace(Tensor other, float alpha = 1f)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -52,17 +68,46 @@ public sealed partial class Tensor
         Tensor[] inputs,
         Func<Tensor, Tensor[]> propagateGradient)
     {
-        if (!Autograd.IsRecording || !inputs.Any(input => input.RequiresGrad))
-            return result;
+        if (Autograd.IsRecording && inputs.Any(input => input.RequiresGrad))
+        {
+            result.RequiresGrad = true;
+            result.Creator = new OperationRecord(name, inputs, propagateGradient);
+        }
 
-        result.RequiresGrad = true;
-        result.Creator = new OperationRecord(name, inputs, propagateGradient);
+        // A observação fica fora da condição de autograd para enxergar também
+        // as operações do backward, executadas com NoGrad ativo.
+        SnapshotBuilder.Record(result, name, inputs);
 
         return result;
     }
 
-    /// <summary>Reverse-mode differentiation. Leaf gradients accumulate until ZeroGrad.</summary>
+    /// <summary>Copies this tensor's available graph, values, and stored leaf gradients into an independent snapshot.</summary>
+    /// <remarks>
+    /// Does not run backward or recover connections already released by it.
+    /// Use <see cref="BackwardWithSnapshot"/> to capture intermediate gradients and their calculations.
+    /// </remarks>
+    public TensorSnapshot Snapshot() => SnapshotBuilder.Copy(this);
+
+    /// <summary>Computes gradients from this output and accumulates them in gradient-tracking leaves.</summary>
+    /// <param name="gradient">The gradient seed, with the same shape as this output. May be omitted only for a rank-zero output, where it defaults to one.</param>
+    /// <param name="retainGraph">Whether to keep the recorded operations for another backward pass. Defaults to false.</param>
+    /// <remarks>Leaf gradients accumulate across calls until cleared with <see cref="ZeroGrad"/>.</remarks>
+    /// <exception cref="InvalidOperationException">Gradient tracking is disabled for this tensor, a required seed is missing, or a recorded operation was released or its inputs modified.</exception>
+    /// <exception cref="ArgumentException">The seed shape differs from the output shape.</exception>
     public void Backward(Tensor? gradient = null, bool retainGraph = false)
+        => BackwardCore(gradient, retainGraph, takeSnapshot: false);
+
+    /// <summary>Computes gradients and captures the forward graph and gradient calculations before releasing operations.</summary>
+    /// <param name="gradient">The gradient seed, with the same shape as this output. May be omitted only for a rank-zero output, where it defaults to one.</param>
+    /// <param name="retainGraph">Whether to keep the original operations for another backward pass. The snapshot remains available either way.</param>
+    /// <returns>An independent snapshot rooted at this output. Intermediate gradients belong to this call; leaf gradients include previous accumulation.</returns>
+    /// <remarks>Uses the same differentiation and accumulation rules as <see cref="Backward"/>.</remarks>
+    /// <exception cref="InvalidOperationException">Gradient tracking is disabled for this tensor, a required seed is missing, or a recorded operation was released or its inputs modified.</exception>
+    /// <exception cref="ArgumentException">The seed shape differs from the output shape.</exception>
+    public TensorSnapshot BackwardWithSnapshot(Tensor? gradient = null, bool retainGraph = false)
+        => BackwardCore(gradient, retainGraph, takeSnapshot: true)!;
+
+    private TensorSnapshot? BackwardCore(Tensor? gradient, bool retainGraph, bool takeSnapshot)
     {
         if (!RequiresGrad)
             throw new InvalidOperationException("This tensor does not track gradients.");
@@ -81,11 +126,22 @@ public sealed partial class Tensor
         // Validamos todo o histórico antes de começar a calcular os gradientes.
         var order = new List<Tensor>();
 
-        foreach (var value in TraversePostOrder(this))
+        // As últimas entradas são visitadas primeiro para fixar a ordem de acumulação.
+        var traversal = GraphTraversal.Traverse(
+            this,
+            static tensor => tensor.Creator?.Inputs
+                .Reverse()
+                .Where(input => input.RequiresGrad) ?? []);
+
+        foreach (var value in traversal)
         {
             value.Creator?.Validate();
             order.Add(value);
         }
+
+        // Os dois métodos públicos usam o mesmo cálculo. Apenas a versão com foto
+        // abre um escopo de observação, encerrado pelo using
+        using var snapshots = takeSnapshot ? new SnapshotBuilder() : null;
 
         // As contas do backward não devem criar outro grafo de diferenciação
         using var noGrad = Autograd.NoGrad();
@@ -93,6 +149,10 @@ public sealed partial class Tensor
         // gradients[t] representa a derivada da saída escolhida em relação a t.
         // Os gradientes intermediários existem apenas durante esta chamada.
         var gradients = new Dictionary<Tensor, Tensor> { [this] = gradient.Detach() };
+
+        // Detach copia a semente sem conservar seu histórico de diferenciação.
+        // Seed registra a origem dessa cópia para que a foto mantenha a conexão.
+        SnapshotBuilder.Record(gradients[this], "Seed", [gradient]);
 
         // Invertemos a lista para percorrer dos resultados até as entradas. Assim,
         // todas as contribuições chegam a um tensor antes de ele propagar seu gradiente.
@@ -104,6 +164,10 @@ public sealed partial class Tensor
 
             if (value.Creator is not { } creator)
                 continue;
+
+            // Todas as operações da regra de derivação e de sua acumulação serão
+            // associadas à saída do forward que estamos processando neste passo.
+            snapshots?.ForwardOutput = value;
 
             // Cada operação aplica sua regra da cadeia e devolve uma contribuição
             var contributions = creator.PropagateGradient(g);
@@ -123,56 +187,27 @@ public sealed partial class Tensor
             }
         }
 
+        // A acumulação entre chamadas de backward não pertence à última operação
+        // visitada; por isso, removemos essa associação antes de atualizar as folhas.
+        snapshots?.ForwardOutput = null;
+
         // Só as folhas conservam Grad. Chamadas diferentes também acumulam nele
         foreach (var value in order.Where(value => value.IsLeaf))
             value.Grad = value.Grad is null
                 ? gradients[value]
                 : value.Grad + gradients[value];
 
+        // Aqui ainda temos as conexões do forward e os gradientes intermediários.
+        // Depois de Release, as entradas das operações originais serão descartadas.
+        var snapshot = takeSnapshot ? SnapshotBuilder.Copy(this, gradients) : null;
+
         // Liberamos o que foi salvo para derivação
         if (retainGraph)
-            return;
+            return snapshot;
 
         foreach (var value in order)
             value.Creator?.Release();
-    }
 
-    private enum TraversalAction
-    {
-        VisitInputs,
-        YieldTensor
-    }
-
-    // DFS em pós-ordem equivale a visitar as entradas recursivamente
-    private static IEnumerable<Tensor> TraversePostOrder(Tensor root)
-    {
-        var seen = new HashSet<Tensor>();
-        var stack = new Stack<(Tensor Value, TraversalAction Action)>();
-
-        stack.Push((root, TraversalAction.VisitInputs));
-
-        while (stack.TryPop(out var entry))
-        {
-            if (entry.Action == TraversalAction.YieldTensor)
-            {
-                // Entregamos o tensor ao foreach.
-                yield return entry.Value;
-                continue;
-            }
-
-            // Um tensor compartilhado é entregue uma única vez.
-            if (!seen.Add(entry.Value))
-                continue;
-
-            // O lembrete entra primeiro e as entradas empilhadas depois, já que vão sair antes
-            stack.Push((entry.Value, TraversalAction.YieldTensor));
-
-            if (entry.Value.Creator is not { } creator)
-                continue;
-
-            foreach (var input in creator.Inputs)
-                if (input.RequiresGrad)
-                    stack.Push((input, TraversalAction.VisitInputs));
-        }
+        return snapshot;
     }
 }
