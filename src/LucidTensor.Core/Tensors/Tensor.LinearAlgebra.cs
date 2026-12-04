@@ -1,3 +1,5 @@
+using LucidTensor.Core.Diagnostics;
+
 namespace LucidTensor.Core;
 
 public sealed partial class Tensor
@@ -66,8 +68,10 @@ public sealed partial class Tensor
         for (var i = 0; i < Length; i++)
             sum += (double)_data[i] * other._data[i];
 
+        // Mantemos g como tensor nas multiplicações para preservar sua conexão
+        // no snapshot. Extrair g.Item() perderia essa origem ao recriar um escalar.
         return Record(Scalar((float)sum), "Dot", [this, other],
-            g => [other * g.Item(), this * g.Item()]);
+            g => [other.MultiplyElements(g), MultiplyElements(g)]);
     }
 
     public Tensor Sum()
@@ -75,9 +79,20 @@ public sealed partial class Tensor
         double sum = _data.Aggregate<float, double>(0, (current, value) => current + value);
 
         return Record(Scalar((float)sum), "Sum", [this],
-            g => [new Tensor(_shape, [.. Enumerable.Repeat(g.Item(), Length)])]);
+            g => [ExpandGradient(g)]);
     }
 
+    private Tensor ExpandGradient(Tensor gradient)
+    {
+        // Cada elemento de uma soma recebe o mesmo gradiente escalar. A expansão
+        // é registrada explicitamente para que sua origem apareça na foto.
+        var expanded = new Tensor(_shape, [.. Enumerable.Repeat(gradient.Item(), Length)]);
+        SnapshotBuilder.Record(expanded, "Broadcast", [gradient]);
+
+        return expanded;
+    }
+
+    /// <summary>Returns the arithmetic mean of all elements as a rank-zero tensor.</summary>
     public Tensor Mean()
         => Sum() / Length;
 }

@@ -47,21 +47,13 @@ public abstract class Module
         var result = new List<Tensor>();
         var tensors = new HashSet<Tensor>();
 
-        var modules = new HashSet<Module>();
-        var pending = new Stack<Module>();
+        var modules = GraphTraversal.Traverse(
+            this,
+            static module => module._modules.Values.Reverse(),
+            TraversalOrder.PreOrder);
 
-        pending.Push(this);
-
-        while (pending.TryPop(out var module))
-        {
-            if (!modules.Add(module))
-                continue;
-
+        foreach (var module in modules)
             result.AddRange(module._parameters.Values.Where(tensors.Add));
-
-            foreach (var child in module._modules.Values)
-                pending.Push(child);
-        }
 
         return result.AsReadOnly();
     }
