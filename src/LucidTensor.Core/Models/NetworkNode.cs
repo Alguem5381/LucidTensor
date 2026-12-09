@@ -1,6 +1,7 @@
 namespace LucidTensor.Core;
 
 /// <summary>A read-only node definition whose identifier links network structure to captured calculations.</summary>
+/// <remarks>Graph edits return replacement descriptions. Previously returned instances keep their values and can still identify the node by ID.</remarks>
 public sealed record NetworkNode
 {
     /// <summary>The node identifier preserved in built networks and their training snapshots.</summary>
