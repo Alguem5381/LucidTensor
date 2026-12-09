@@ -18,6 +18,24 @@ public sealed partial class Tensor
     /// <summary>The elements in row-major order.</summary>
     public ReadOnlySpan<float> Data => _data;
 
+    /// <summary>Returns whether this tensor and another tensor have the same dimension sizes in the same order.</summary>
+    /// <param name="other">The tensor whose shape is compared.</param>
+    public bool HasSameShape(Tensor other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return HasShape(other._shape);
+    }
+
+    /// <summary>Returns whether this tensor has exactly the supplied dimension sizes, in order.</summary>
+    /// <param name="shape">The expected dimensions, or an empty sequence for a rank-zero scalar.</param>
+    public bool HasShape(IReadOnlyList<int> shape)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+
+        return TensorShapes.AreEqual(_shape, shape);
+    }
+
     /// <summary>Creates a rank-one tensor by copying a nonempty array.</summary>
     /// <param name="data">The vector elements.</param>
     /// <param name="requiresGrad">Whether to track gradients for this tensor.</param>
@@ -71,9 +89,9 @@ public sealed partial class Tensor
     {
         ArgumentNullException.ThrowIfNull(data);
 
-        return data.GetType().GetElementType() != typeof(float)
-            ? throw new ArgumentException("Expected a rectangular float array.", nameof(data))
-            : [.. Enumerable.Range(0, data.Rank).Select(data.GetLength)];
+        return data.GetType().GetElementType() == typeof(float)
+            ? [.. Enumerable.Range(0, data.Rank).Select(data.GetLength)]
+            : throw new ArgumentException("Expected a rectangular float array.", nameof(data));
     }
 
     /// <summary>Creates a rank-zero tensor containing one value.</summary>

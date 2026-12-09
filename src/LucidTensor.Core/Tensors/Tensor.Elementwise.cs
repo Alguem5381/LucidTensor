@@ -14,9 +14,9 @@ public sealed partial class Tensor
 
         var leftIsScalar = left.Rank == 0;
         var rightIsScalar = right.Rank == 0;
-        var shapesMatch = left.Shape.SequenceEqual(right.Shape);
+        var shapesAreCompatible = leftIsScalar || rightIsScalar || left.HasSameShape(right);
 
-        if (!shapesMatch && !leftIsScalar && !rightIsScalar)
+        if (!shapesAreCompatible)
             throw new ArgumentException("Elementwise shapes must match, except for rank-zero scalars.");
 
         // O escalar acompanha o shape do outro operando.

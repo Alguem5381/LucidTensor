@@ -8,6 +8,7 @@ public sealed partial class Tensor
 
     /// <summary>Whether this tensor participates in gradient computation when recording is enabled.</summary>
     public bool RequiresGrad { get; private set; }
+
     /// <summary>Whether this tensor has no recorded creating operation.</summary>
     public bool IsLeaf => Creator is null;
 
@@ -50,7 +51,7 @@ public sealed partial class Tensor
             throw new InvalidOperationException("In-place updates require a leaf tensor " +
                                                 "and an Autograd.NoGrad scope.");
 
-        if (!Shape.SequenceEqual(other.Shape))
+        if (!HasSameShape(other))
             throw new ArgumentException("Update shapes must match.", nameof(other));
 
         if (!float.IsFinite(alpha))
@@ -119,7 +120,7 @@ public sealed partial class Tensor
         // Para saída não escalar, o chamador fornece uma semente com o mesmo shape.
         gradient ??= Scalar(1f);
 
-        if (!Shape.SequenceEqual(gradient.Shape))
+        if (!HasSameShape(gradient))
             throw new ArgumentException("Gradient seed shape must match output.", nameof(gradient));
 
         // O percurso entrega cada entrada antes dos resultados que dependem dela.
@@ -193,9 +194,9 @@ public sealed partial class Tensor
 
         // Só as folhas conservam Grad. Chamadas diferentes também acumulam nele
         foreach (var value in order.Where(value => value.IsLeaf))
-            value.Grad = value.Grad is null
-                ? gradients[value]
-                : value.Grad + gradients[value];
+            value.Grad = value.Grad is { } accumulated
+                ? accumulated + gradients[value]
+                : gradients[value];
 
         // Aqui ainda temos as conexões do forward e os gradientes intermediários.
         // Depois de Release, as entradas das operações originais serão descartadas.
