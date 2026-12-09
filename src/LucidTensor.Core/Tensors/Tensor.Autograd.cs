@@ -101,14 +101,17 @@ public sealed partial class Tensor
     /// <summary>Computes gradients and captures the forward graph and gradient calculations before releasing operations.</summary>
     /// <param name="gradient">The gradient seed, with the same shape as this output. May be omitted only for a rank-zero output, where it defaults to one.</param>
     /// <param name="retainGraph">Whether to keep the original operations for another backward pass. The snapshot remains available either way.</param>
+    /// <param name="sourceNodes">Optional tensor-to-node associations, copied to <see cref="TensorSnapshot.SourceNodeId"/> for tensors in the captured graph.</param>
     /// <returns>An independent snapshot rooted at this output. Intermediate gradients belong to this call; leaf gradients include previous accumulation.</returns>
     /// <remarks>Uses the same differentiation and accumulation rules as <see cref="Backward"/>.</remarks>
     /// <exception cref="InvalidOperationException">Gradient tracking is disabled for this tensor, a required seed is missing, or a recorded operation was released or its inputs modified.</exception>
     /// <exception cref="ArgumentException">The seed shape differs from the output shape.</exception>
-    public TensorSnapshot BackwardWithSnapshot(Tensor? gradient = null, bool retainGraph = false)
-        => BackwardCore(gradient, retainGraph, takeSnapshot: true)!;
+    public TensorSnapshot BackwardWithSnapshot(Tensor? gradient = null, bool retainGraph = false,
+        IReadOnlyDictionary<Tensor, Guid>? sourceNodes = null)
+        => BackwardCore(gradient, retainGraph, takeSnapshot: true, sourceNodes)!;
 
-    private TensorSnapshot? BackwardCore(Tensor? gradient, bool retainGraph, bool takeSnapshot)
+    private TensorSnapshot? BackwardCore(Tensor? gradient, bool retainGraph, bool takeSnapshot,
+        IReadOnlyDictionary<Tensor, Guid>? sourceNodes = null)
     {
         if (!RequiresGrad)
             throw new InvalidOperationException("This tensor does not track gradients.");
@@ -200,7 +203,7 @@ public sealed partial class Tensor
 
         // Aqui ainda temos as conexões do forward e os gradientes intermediários.
         // Depois de Release, as entradas das operações originais serão descartadas.
-        var snapshot = takeSnapshot ? SnapshotBuilder.Copy(this, gradients) : null;
+        var snapshot = takeSnapshot ? SnapshotBuilder.Copy(this, gradients, sourceNodes) : null;
 
         // Liberamos o que foi salvo para derivação
         if (retainGraph)

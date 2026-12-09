@@ -8,6 +8,8 @@ public sealed class OperationRecord
 
     /// <summary>The operation name, such as Add or MatMul.</summary>
     public string Name { get; }
+    /// <summary>The network node that produced this calculation, or null when unknown.</summary>
+    public Guid? SourceNodeId { get; internal set; }
     /// <summary>The operands in operation order, including constants and repeated references. Empty after release.</summary>
     public IReadOnlyList<Tensor> Inputs { get; private set; }
     /// <summary>Whether the saved inputs and derivative have been discarded, preventing another backward pass.</summary>

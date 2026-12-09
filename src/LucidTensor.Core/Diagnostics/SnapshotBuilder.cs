@@ -1,13 +1,13 @@
 namespace LucidTensor.Core.Diagnostics;
 
-/// <summary>Observes backward calculations for capture.</summary>
+/// <summary>Records forward and backward operations for snapshot capture.</summary>
 internal sealed class SnapshotBuilder : IDisposable
 {
     // Permite que Record encontre a captura ativa no mesmo contexto de execução.
-    // O escopo existe somente durante BackwardWithSnapshot.
+    // Uma sessão pode observar também o forward, incluindo ramos sem gradientes.
     private static readonly AsyncLocal<SnapshotBuilder?> Current = new();
     private readonly SnapshotBuilder? _previous;
-    private readonly Dictionary<Tensor, RecordedOperation> _operations = [];
+    private readonly Dictionary<Tensor, RecordedOperation> _operations;
 
     // Identifica a saída do forward cuja regra de derivação está sendo executada.
     internal Tensor? ForwardOutput { get; set; }
@@ -15,6 +15,7 @@ internal sealed class SnapshotBuilder : IDisposable
     internal SnapshotBuilder()
     {
         _previous = Current.Value;
+        _operations = _previous is null ? [] : new(_previous._operations);
         Current.Value = this;
     }
 
@@ -28,7 +29,23 @@ internal sealed class SnapshotBuilder : IDisposable
         builder._operations[output] = new RecordedOperation(name, inputs, builder.ForwardOutput);
     }
 
-    internal static TensorSnapshot Copy(Tensor root, IReadOnlyDictionary<Tensor, Tensor>? gradients = null)
+    internal static IReadOnlyList<Tensor> GetOperationInputs(Tensor output)
+    {
+        RecordedOperation? operation = null;
+        Current.Value?._operations.TryGetValue(output, out operation);
+
+        // A captura conserva também operações que não criaram histórico no autograd.
+        return operation?.Inputs ?? output.Creator?.Inputs ?? [];
+    }
+
+    internal static void SetSourceNodeId(Tensor output, Guid nodeId)
+    {
+        if (Current.Value is { } builder && builder._operations.TryGetValue(output, out var operation))
+            operation.SourceNodeId = nodeId;
+    }
+
+    internal static TensorSnapshot Copy(Tensor root, IReadOnlyDictionary<Tensor, Tensor>? gradients = null,
+        IReadOnlyDictionary<Tensor, Guid>? sourceNodes = null)
     {
         // Cada tensor original recebe uma única cópia nesta foto. Isso preserva,
         // por exemplo, as duas entradas de x.Square() apontando para o mesmo x.
@@ -42,7 +59,11 @@ internal sealed class SnapshotBuilder : IDisposable
             if (copies.TryGetValue(tensor, out var existing))
                 return existing;
 
-            var copy = new TensorSnapshot(copies.Count + 1, tensor);
+            var sourceNodeId = sourceNodes is not null && sourceNodes.TryGetValue(tensor, out var id)
+                ? id
+                : (Guid?)null;
+
+            var copy = new TensorSnapshot(copies.Count + 1, tensor, sourceNodeId);
 
             // Registrar antes da recursão também resolve ciclos: x aponta para seu
             // gradiente, e o cálculo desse gradiente pode voltar a usar o próprio x.
@@ -69,7 +90,12 @@ internal sealed class SnapshotBuilder : IDisposable
                     : (int?)null;
 
                 copy.Creator = new OperationSnapshot(
-                    calculation?.Name ?? tensor.Creator!.Name, copiedInputs, forwardId);
+                    calculation?.Name ?? tensor.Creator!.Name,
+                    copiedInputs,
+                    forwardId,
+                    calculation?.SourceNodeId ??
+                    calculation?.ForwardOutput?.Creator?.SourceNodeId ?? tensor.Creator?.SourceNodeId ?? sourceNodeId
+                );
             }
 
             // Folhas já conservam o gradiente acumulado em Grad. Intermediários
@@ -98,5 +124,8 @@ internal sealed class SnapshotBuilder : IDisposable
         _operations.Clear();
     }
 
-    private sealed record RecordedOperation(string Name, IReadOnlyList<Tensor> Inputs, Tensor? ForwardOutput);
+    private sealed record RecordedOperation(string Name, IReadOnlyList<Tensor> Inputs, Tensor? ForwardOutput)
+    {
+        internal Guid? SourceNodeId { get; set; }
+    }
 }
