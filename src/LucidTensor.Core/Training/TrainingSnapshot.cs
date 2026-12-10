@@ -25,13 +25,21 @@ public sealed class TrainingSnapshot
     /// <summary>The parameter values before and after the update, together with the gradients used.</summary>
     public IReadOnlyList<ParameterUpdate> Updates { get; }
 
-    internal TrainingSnapshot(Network network, TensorSnapshot root, ParameterUpdate[] updates)
+    /// <summary>The optimizer type used for this update.</summary>
+    public string OptimizerName { get; }
+    /// <summary>The learning rate configured before the captured optimizer step.</summary>
+    public float LearningRate { get; }
+
+    internal TrainingSnapshot(Network network, TensorSnapshot root, ParameterUpdate[] updates,
+        string optimizerName, float learningRate)
     {
         GraphId = network.GraphId;
         GraphVersion = network.Version;
         Nodes = network.Nodes;
         Root = root;
         Updates = Array.AsReadOnly(updates);
+        OptimizerName = optimizerName;
+        LearningRate = learningRate;
 
         var values = new Dictionary<Guid, TensorSnapshot>();
 

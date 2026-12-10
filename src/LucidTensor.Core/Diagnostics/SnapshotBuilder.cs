@@ -9,6 +9,9 @@ internal sealed class SnapshotBuilder : IDisposable
     private readonly SnapshotBuilder? _previous;
     private readonly Dictionary<Tensor, RecordedOperation> _operations;
 
+    private readonly List<CapturedBackwardStep> _backwardSteps = [];
+    private readonly List<Tensor> _backwardCalculations = [];
+
     // Identifica a saída do forward cuja regra de derivação está sendo executada.
     internal Tensor? ForwardOutput { get; set; }
 
@@ -27,6 +30,23 @@ internal sealed class SnapshotBuilder : IDisposable
         // Os tensores reais são mantidos temporariamente para reconstruir as conexões.
         // Nenhuma função de derivação é guardada; os valores serão copiados em Copy.
         builder._operations[output] = new RecordedOperation(name, inputs, builder.ForwardOutput);
+        if (builder.ForwardOutput is not null)
+            builder._backwardCalculations.Add(output);
+    }
+
+    internal void BeginBackwardStep(Tensor output)
+    {
+        ForwardOutput = output;
+        _backwardCalculations.Clear();
+    }
+
+    internal void EndBackwardStep(Tensor output, Tensor incomingGradient,
+        IReadOnlyList<CapturedGradientContribution> contributions)
+    {
+        _backwardSteps.Add(new CapturedBackwardStep(output, incomingGradient,
+            _backwardCalculations.ToArray(), contributions));
+        _backwardCalculations.Clear();
+        ForwardOutput = null;
     }
 
     internal static IReadOnlyList<Tensor> GetOperationInputs(Tensor output)
@@ -52,7 +72,29 @@ internal sealed class SnapshotBuilder : IDisposable
         var copies = new Dictionary<Tensor, TensorSnapshot>();
         var operations = Current.Value?._operations;
 
-        return CopyTensor(root);
+        var result = CopyTensor(root);
+        if (Current.Value is { } builder)
+        {
+            var steps = builder._backwardSteps.Select(CopyBackwardStep).ToArray();
+            result.BackwardSteps = Array.AsReadOnly(steps);
+        }
+
+        return result;
+
+        BackwardStepSnapshot CopyBackwardStep(CapturedBackwardStep step)
+        {
+            var calculations = Array.AsReadOnly(step.Calculations.Select(CopyTensor).ToArray());
+            var contributions = Array.AsReadOnly(step.Contributions.Select(CopyContribution).ToArray());
+            return new BackwardStepSnapshot(CopyTensor(step.Output), CopyTensor(step.IncomingGradient),
+                calculations, contributions);
+        }
+
+        GradientContributionSnapshot CopyContribution(CapturedGradientContribution contribution)
+        {
+            var previous = contribution.PreviousGradient is { } gradient ? CopyTensor(gradient) : null;
+            return new GradientContributionSnapshot(contribution.InputIndex, CopyTensor(contribution.Input),
+                CopyTensor(contribution.Gradient), previous, CopyTensor(contribution.AccumulatedGradient));
+        }
 
         TensorSnapshot CopyTensor(Tensor tensor)
         {
@@ -122,6 +164,8 @@ internal sealed class SnapshotBuilder : IDisposable
         // A foto devolvida contém apenas cópias. As referências aos tensores reais
         // usadas durante a observação deixam de ser necessárias ao encerrar o escopo.
         _operations.Clear();
+        _backwardSteps.Clear();
+        _backwardCalculations.Clear();
     }
 
     private sealed record RecordedOperation(string Name, IReadOnlyList<Tensor> Inputs, Tensor? ForwardOutput)

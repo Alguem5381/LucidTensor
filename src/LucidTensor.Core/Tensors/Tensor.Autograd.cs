@@ -171,10 +171,11 @@ public sealed partial class Tensor
 
             // Todas as operações da regra de derivação e de sua acumulação serão
             // associadas à saída do forward que estamos processando neste passo.
-            snapshots?.ForwardOutput = value;
+            snapshots?.BeginBackwardStep(value);
 
             // Cada operação aplica sua regra da cadeia e devolve uma contribuição
             var contributions = creator.PropagateGradient(g);
+            List<CapturedGradientContribution>? capturedContributions = takeSnapshot ? [] : null;
 
             // Em u + u, as duas entradas são o mesmo objeto, logo somamos as duas
             // contribuições. Visitar u uma só vez não elimina suas ocorrências em uma soma.
@@ -185,10 +186,14 @@ public sealed partial class Tensor
                 if (!input.RequiresGrad)
                     continue;
 
-                gradients[input] = gradients.TryGetValue(input, out var previous)
-                    ? previous + contributions[index]
-                    : contributions[index];
+                gradients.TryGetValue(input, out var previous);
+                gradients[input] = previous is null ? contributions[index] : previous + contributions[index];
+                capturedContributions?.Add(new CapturedGradientContribution(
+                    index, input, contributions[index], previous, gradients[input]));
             }
+
+            if (capturedContributions is not null)
+                snapshots!.EndBackwardStep(value, g, capturedContributions.AsReadOnly());
         }
 
         // A acumulação entre chamadas de backward não pertence à última operação

@@ -25,6 +25,9 @@ public sealed class TensorSnapshot
     /// <summary>The captured creating operation, or null when no operation was available.</summary>
     public OperationSnapshot? Creator { get; internal set; }
 
+    /// <summary>The differentiation steps in execution order, populated only on the root returned by backward capture.</summary>
+    public IReadOnlyList<BackwardStepSnapshot> BackwardSteps { get; internal set; } = [];
+
     internal TensorSnapshot(int id, Tensor tensor, Guid? sourceNodeId = null)
     {
         Id = id;

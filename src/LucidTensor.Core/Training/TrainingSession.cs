@@ -141,6 +141,8 @@ public sealed class TrainingSession
                 .ToDictionary(tensor => tensor.SourceNodeId!.Value)
             : null;
 
+        var optimizerName = captureSnapshot ? Optimizer.GetType().Name : "";
+        var learningRate = captureSnapshot ? Optimizer.LearningRate : 0;
         Optimizer.Step(parameters);
         TrainingSnapshot? snapshot = null;
 
@@ -163,7 +165,9 @@ public sealed class TrainingSession
             snapshot = new TrainingSnapshot(
                 Network,
                 photo,
-                updates
+                updates,
+                optimizerName,
+                learningRate
             );
         }
 
