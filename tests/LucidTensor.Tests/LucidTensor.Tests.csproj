@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\LucidTensor.Core\LucidTensor.Core.csproj" />
     <ProjectReference Include="..\..\src\LucidTensor.IO\LucidTensor.IO.csproj" />
   </ItemGroup>
 

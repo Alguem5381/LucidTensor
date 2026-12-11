@@ -36,5 +36,7 @@ public enum NetworkOperation
     /// <summary>The sum of all elements of one operand, as a rank-zero tensor.</summary>
     Sum,
     /// <summary>The arithmetic mean of all elements of one operand, as a rank-zero tensor.</summary>
-    Mean
+    Mean,
+    /// <summary>Replaces negative elements of one operand with zero </summary>
+    Relu
 }

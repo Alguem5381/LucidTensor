@@ -16,19 +16,21 @@ internal static class NetworkOperations
         Dot => inputs[0].Dot(inputs[1]),
         Sum => inputs[0].Sum(),
         Mean => inputs[0].Mean(),
+        Relu => inputs[0].Relu(),
         _ => throw new ArgumentOutOfRangeException(nameof(operation))
     };
 
     internal static int[] InferShape(NetworkOperation operation, int[][] inputs)
     {
-        var inputCount = operation is Square or Transpose or Sum or Mean ? 1 : 2;
+        var inputCount = operation is Square or Transpose or Sum or Mean
+            or Relu ? 1 : 2;
 
         if (inputs.Length != inputCount)
             throw new InvalidOperationException($"{operation} requires {inputCount} inputs.");
 
         return operation switch
         {
-            Square => [.. inputs[0]],
+            Square or Relu => [.. inputs[0]],
             Sum or Mean => [],
             Transpose => InferTransposeShape(inputs[0]),
             Dot => InferDotShape(inputs[0], inputs[1]),
