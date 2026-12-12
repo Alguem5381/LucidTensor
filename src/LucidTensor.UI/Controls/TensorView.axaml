@@ -1,0 +1,139 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    xmlns:state="using:LucidTensor.UI.Playback.State"
+    x:Class="LucidTensor.UI.Controls.TensorView"
+    x:DataType="vm:TensorViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.tensor">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#8BD7D2" />
+        </Style>
+
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Foreground" Value="#637584" />
+        </Style>
+
+        <Style Selector="Border.tensor.reference">
+            <Setter Property="Background" Value="#F1F7FF" />
+            <Setter Property="BorderBrush" Value="#8CB9E7" />
+        </Style>
+
+        <Style Selector="TextBlock.caption.reference">
+            <Setter Property="Foreground" Value="#2865A0" />
+        </Style>
+
+        <Style Selector="Border.cell">
+            <Setter Property="Background" Value="#F1F6F6" />
+            <Setter Property="BorderBrush" Value="#DAE6E7" />
+        </Style>
+
+        <Style Selector="Border.cell.highlighted">
+            <Setter Property="Background" Value="#D4F8EF" />
+            <Setter Property="BorderBrush" Value="#00A78B" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border
+        Classes="tensor"
+        Classes.reference="{Binding IsReference}"
+        Opacity="{Binding Opacity}"
+        Width="{Binding Width}"
+        Height="{Binding Height}"
+        BorderThickness="1.5"
+        CornerRadius="8"
+        Padding="10">
+        <Border.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.8" />
+            </Transitions>
+        </Border.Transitions>
+
+        <StackPanel
+            Spacing="4">
+            <TextBlock
+                Text="{Binding Name}"
+                FontWeight="Bold"
+                FontSize="13"
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Classes="caption"
+                Classes.reference="{Binding IsReference}"
+                Text="{Binding Caption}"
+                FontSize="11"
+                TextWrapping="Wrap" />
+
+            <ItemsControl
+                ItemsSource="{Binding Cells}"
+                Width="{Binding MatrixWidth}"
+                Height="{Binding MatrixHeight}"
+                HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Canvas />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemContainerTheme>
+                    <ControlTheme
+                        TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{ReflectionBinding X}" />
+                        <Setter Property="Canvas.Top" Value="{ReflectionBinding Y}" />
+                    </ControlTheme>
+                </ItemsControl.ItemContainerTheme>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate
+                        x:DataType="vm:TensorCellViewModel">
+                        <Border
+                            Classes="cell"
+                            Classes.highlighted="{Binding IsHighlighted}"
+                            Width="64"
+                            Height="44"
+                            BorderThickness="1"
+                            CornerRadius="4">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="{x:Static state:PlaybackTiming.CellTransition}" />
+
+                                    <BrushTransition Property="BorderBrush" Duration="{x:Static state:PlaybackTiming.CellTransition}" />
+                                </Transitions>
+                            </Border.Transitions>
+
+                            <Grid
+                                RowDefinitions="12,*"
+                                Margin="4,1">
+                                <TextBlock
+                                    Text="{Binding Coordinates}"
+                                    FontSize="9"
+                                    Foreground="#637584" />
+
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Text="{Binding Text}"
+                                    Opacity="{Binding ValueOpacity}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="15">
+                                    <TextBlock.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="{x:Static state:PlaybackTiming.CellTransition}" />
+                                        </Transitions>
+                                    </TextBlock.Transitions>
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock
+                Text="{Binding WindowCaption}"
+                TextWrapping="Wrap"
+                FontSize="11"
+                Foreground="#637584" />
+        </StackPanel>
+    </Border>
+</UserControl>

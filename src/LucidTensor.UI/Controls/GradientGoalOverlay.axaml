@@ -1,0 +1,28 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Controls.GradientGoalOverlay"
+    x:DataType="vm:GradientGoalViewModel">
+    <ScrollViewer
+        x:Name="ChainScroll"
+        HorizontalScrollBarVisibility="Auto"
+        VerticalScrollBarVisibility="Disabled"
+        PointerWheelChanged="ScrollChain"
+        ToolTip.Tip="{Binding PositionText}">
+        <Border
+            x:Name="ChainSurface"
+            Background="Transparent"
+            Padding="4,0"
+            PointerPressed="DragStarted"
+            PointerMoved="DragMoved"
+            PointerReleased="DragEnded"
+            PointerCaptureLost="DragCaptureLost">
+            <controls:FormulaView
+                LaTeX="{Binding ActiveChainLatex}"
+                FontSize="17"
+                IsHitTestVisible="False" />
+        </Border>
+    </ScrollViewer>
+</UserControl>

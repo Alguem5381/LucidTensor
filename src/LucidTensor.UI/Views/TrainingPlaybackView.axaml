@@ -1,0 +1,421 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    xmlns:state="using:LucidTensor.UI.Playback.State"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Views.TrainingPlaybackView"
+    x:DataType="vm:TrainingPlaybackViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid
+        x:Name="Viewport"
+        Background="#F7FAFA"
+        ClipToBounds="True"
+        PointerPressed="PanStarted"
+        PointerMoved="PanMoved"
+        PointerReleased="PanEnded"
+        PointerCaptureLost="PanCaptureLost"
+        PointerWheelChanged="ZoomWheel">
+        <TextBlock
+            Text="{Binding EmptyMessage}"
+            IsVisible="{Binding IsEmpty}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Margin="24"
+            MaxWidth="360"
+            TextWrapping="Wrap"
+            TextAlignment="Center" />
+
+        <Canvas
+            x:Name="Graph"
+            Opacity="{Binding SceneOpacity}"
+            IsVisible="{Binding HasSnapshot}"
+            Width="{Binding CanvasWidth}"
+            Height="{Binding CanvasHeight}"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            RenderTransformOrigin="0%,0%">
+            <Canvas.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="{x:Static state:PlaybackTiming.PassTransition}" />
+                </Transitions>
+            </Canvas.Transitions>
+
+            <controls:GraphConnections
+                Width="{Binding CanvasWidth}"
+                Height="{Binding CanvasHeight}"
+                IsHitTestVisible="False" />
+
+            <ItemsControl
+                ItemsSource="{Binding Tensors}"
+                Width="{Binding CanvasWidth}"
+                Height="{Binding CanvasHeight}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Canvas />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemContainerTheme>
+                    <ControlTheme
+                        TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{ReflectionBinding X}" />
+                        <Setter Property="Canvas.Top" Value="{ReflectionBinding Y}" />
+                        <Setter Property="Transitions">
+                            <Transitions>
+                                <DoubleTransition Property="Canvas.Left" Duration="{x:Static state:PlaybackTiming.Camera}" />
+
+                                <DoubleTransition Property="Canvas.Top" Duration="{x:Static state:PlaybackTiming.Camera}" />
+                            </Transitions>
+                        </Setter>
+                        <Setter Property="IsVisible" Value="{ReflectionBinding IsVisible}" />
+                    </ControlTheme>
+                </ItemsControl.ItemContainerTheme>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate
+                        x:DataType="vm:TensorViewModel">
+                        <controls:TensorView />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <ItemsControl
+                ItemsSource="{Binding Operations}"
+                Width="{Binding CanvasWidth}"
+                Height="{Binding CanvasHeight}"
+                IsHitTestVisible="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Canvas />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemContainerTheme>
+                    <ControlTheme
+                        TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{ReflectionBinding X}" />
+                        <Setter Property="Canvas.Top" Value="{ReflectionBinding Y}" />
+                        <Setter Property="IsVisible" Value="{ReflectionBinding IsVisible}" />
+                    </ControlTheme>
+                </ItemsControl.ItemContainerTheme>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate
+                        x:DataType="vm:OperationViewModel">
+                        <controls:OperationView />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Canvas>
+
+        <Canvas
+            x:Name="OverlayLayer">
+            <Line
+                x:Name="OverlayLeader"
+                Stroke="#00A78B"
+                StrokeThickness="1.5"
+                StrokeDashArray="3,3"
+                IsHitTestVisible="False"
+                IsVisible="False"
+                Opacity="0">
+                <Line.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+                    </Transitions>
+                </Line.Transitions>
+            </Line>
+
+            <Border
+                x:Name="FocusOverlay"
+                IsVisible="False"
+                Opacity="0"
+                Background="#FCFFFFFF"
+                BorderBrush="#64A8C4"
+                BorderThickness="1.5"
+                CornerRadius="8"
+                Padding="10"
+                PointerPressed="OverlayPointerPressed"
+                PointerWheelChanged="OverlayWheelChanged">
+                <Border.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+                    </Transitions>
+                </Border.Transitions>
+
+                <Grid
+                    RowDefinitions="Auto,*"
+                    RowSpacing="8">
+                    <Grid
+                        ColumnDefinitions="*,Auto">
+                        <TextBlock
+                            Text="Explicação"
+                            FontSize="11"
+                            Foreground="#637584"
+                            VerticalAlignment="Center" />
+
+                        <Button
+                            x:Name="CloseCalculation"
+                            Grid.Column="1"
+                            Width="26"
+                            Height="26"
+                            Command="{Binding ToggleOverlayCommand}"
+                            ToolTip.Tip="Ocultar explicação"
+                            AutomationProperties.Name="Ocultar explicação">
+                            <controls:AppIcon
+                                Kind="Close" />
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer
+                        x:Name="CalculationScroll"
+                        Grid.Row="1"
+                        Padding="0,0,10,0"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+                        <controls:CalculationOverlay
+                            DataContext="{Binding Calculation}" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Canvas>
+
+        <Panel
+            IsHitTestVisible="False"
+            Margin="{Binding (controls:SidebarLayout.OverlayInsets), RelativeSource={RelativeSource Self}}">
+            <Border
+                x:Name="PhaseBadge"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="56,12,12,12"
+                Padding="10,6"
+                CornerRadius="8"
+                Background="#EDFFFFFF"
+                IsHitTestVisible="False"
+                IsVisible="{Binding HasSnapshot}">
+                <StackPanel
+                    Spacing="2">
+                    <TextBlock
+                        Text="{Binding
+                        PhaseLabel}"
+                        FontSize="15"
+                        FontWeight="Bold" />
+
+                    <TextBlock
+                        Text="{Binding Summary}"
+                        FontSize="10"
+                        Foreground="#637584" />
+                </StackPanel>
+            </Border>
+        </Panel>
+
+        <Border
+            x:Name="GoalPanel"
+            IsVisible="{Binding ShowGoalOverlay}"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Height="80"
+            Margin="12,12,72,12"
+            Padding="8,3"
+            Background="#F5FFFFFF"
+            BorderBrush="#8BD7D2"
+            BorderThickness="1"
+            CornerRadius="8"
+            PointerPressed="OverlayPointerPressed"
+            PointerWheelChanged="OverlayWheelChanged">
+            <Grid
+                ColumnDefinitions="150,*"
+                ColumnSpacing="10">
+                <StackPanel
+                    Spacing="6"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Text="Objetivo"
+                        FontSize="11"
+                        FontWeight="Bold" />
+
+                    <ComboBox
+                        x:Name="GoalSelector"
+                        ItemsSource="{Binding Goals}"
+                        SelectedItem="{Binding SelectedGoal}"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Parâmetro do objetivo">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate
+                                x:DataType="vm:GradientGoalViewModel">
+                                <TextBlock
+                                    Text="{Binding Name}"
+                                    TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <ContentControl
+                    Grid.Column="1"
+                    Content="{Binding SelectedGoal}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate
+                            x:DataType="vm:GradientGoalViewModel">
+                            <controls:GradientGoalOverlay />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Grid>
+        </Border>
+
+        <Border
+            x:Name="PlaybackToolbar"
+            IsEnabled="{Binding IsPlaybackReady}"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Margin="12"
+            Padding="6"
+            CornerRadius="8"
+            Background="#EDFFFFFF"
+            PointerPressed="OverlayPointerPressed"
+            PointerWheelChanged="OverlayWheelChanged">
+            <StackPanel
+                Spacing="6">
+                <Button
+                    x:Name="PreviousOperation"
+                    Command="{Binding PreviousOperationCommand}"
+                    ToolTip.Tip="Operação anterior"
+                    AutomationProperties.Name="Operação anterior">
+                    <controls:AppIcon
+                        Kind="{Binding PreviousOperationIcon}" />
+                </Button>
+
+                <Button
+                    x:Name="NextOperation"
+                    Command="{Binding NextOperationCommand}"
+                    ToolTip.Tip="Próxima operação"
+                    AutomationProperties.Name="Próxima operação">
+                    <controls:AppIcon
+                        Kind="{Binding NextOperationIcon}" />
+                </Button>
+
+                <Border
+                    Height="1"
+                    Background="#D9E8E5"
+                    Margin="0,3" />
+
+                <Button
+                    x:Name="PreviousContext"
+                    Command="{Binding PreviousContextCommand}"
+                    ToolTip.Tip="Contexto anterior"
+                    AutomationProperties.Name="Contexto anterior">
+                    <controls:AppIcon
+                        Kind="PreviousContext" />
+                </Button>
+
+                <Button
+                    x:Name="NextContext"
+                    Command="{Binding NextContextCommand}"
+                    ToolTip.Tip="Próximo contexto"
+                    AutomationProperties.Name="Próximo contexto">
+                    <controls:AppIcon
+                        Kind="NextContext" />
+                </Button>
+
+                <Border
+                    Height="1"
+                    Background="#D9E8E5"
+                    Margin="0,3" />
+
+                <Button
+                    x:Name="PlayPlayback"
+                    Command="{Binding TogglePlaybackCommand}"
+                    ToolTip.Tip="{Binding PlayLabel}"
+                    AutomationProperties.Name="{Binding PlayLabel}">
+                    <controls:AppIcon
+                        Kind="{Binding PlayIcon}" />
+                </Button>
+
+                <controls:ZoomControl
+                    x:Name="PlaybackZoom" />
+
+                <Button
+                    x:Name="PlaybackSpeed"
+                    ToolTip.Tip="Ritmo da reprodução"
+                    AutomationProperties.Name="Ritmo da reprodução">
+                    <controls:AppIcon
+                        Kind="Clock" />
+
+                    <Button.Flyout>
+                        <Flyout
+                            Placement="Left">
+                            <StackPanel
+                                Width="200"
+                                Spacing="8">
+                                <TextBlock
+                                    Text="Intervalo entre cálculos"
+                                    FontSize="12" />
+
+                                <Slider
+                                    Minimum="0.5"
+                                    Maximum="5"
+                                    Value="{Binding FrameDelaySeconds}" />
+
+                                <TextBlock
+                                    Text="{Binding FrameDelaySeconds, StringFormat={}{0:F1} s}"
+                                    FontSize="11"
+                                    HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button
+                    x:Name="ContinueTraining"
+                    Command="{Binding ContinueTrainingCommand}"
+                    ToolTip.Tip="{Binding ContinueLabel}"
+                    AutomationProperties.Name="{Binding ContinueLabel}">
+                    <controls:AppIcon
+                        Kind="Restart" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <Button
+            x:Name="OpenCalculation"
+            IsVisible="{Binding IsOverlayHidden}"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Margin="12"
+            Background="White"
+            Command="{Binding ToggleOverlayCommand}"
+            ToolTip.Tip="Mostrar explicação"
+            AutomationProperties.Name="Mostrar explicação"
+            PointerPressed="OverlayPointerPressed">
+            <controls:AppIcon
+                Kind="Search" />
+        </Button>
+
+        <Border
+            IsVisible="{Binding HasTrainingMessage}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            MaxWidth="360"
+            Background="White"
+            CornerRadius="6"
+            Padding="10"
+            Margin="12">
+            <TextBlock
+                Text="{Binding TrainingMessage}"
+                FontSize="12"
+                TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</UserControl>
