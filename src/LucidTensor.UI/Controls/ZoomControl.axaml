@@ -1,0 +1,54 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Controls.ZoomControl"
+    x:Name="Root">
+    <Button
+        Width="36"
+        Height="36"
+        Padding="7"
+        Background="White"
+        CornerRadius="6"
+        ToolTip.Tip="Zoom"
+        AutomationProperties.Name="Zoom">
+        <controls:AppIcon
+            Kind="ZoomIn"
+            Width="19"
+            Height="19" />
+
+        <Button.Flyout>
+            <Flyout
+                Placement="Left">
+                <StackPanel
+                    Width="190"
+                    Spacing="6">
+                    <Grid
+                        ColumnDefinitions="*,Auto">
+                        <TextBlock
+                            Text="Zoom"
+                            FontSize="12" />
+
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Value, ElementName=Root, StringFormat={}{0:P0}}"
+                            FontSize="12" />
+                    </Grid>
+
+                    <Slider
+                        Minimum="0.15"
+                        Maximum="2.5"
+                        Value="{Binding Value, ElementName=Root, Mode=TwoWay}" />
+
+                    <Button
+                        Content="100%"
+                        Click="ResetZoom"
+                        Width="190"
+                        Height="32"
+                        FontSize="12"
+                        HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>
