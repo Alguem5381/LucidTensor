@@ -9,56 +9,95 @@ public sealed class Network : Module
     private readonly Dictionary<Guid, IReadOnlyList<int>> _shapes = [];
 
     /// <summary>The identifier of the graph from which this network was built.</summary>
-    public Guid GraphId { get; }
+    public Guid GraphId
+    {
+        get;
+    }
+
     /// <summary>The graph revision used to build this network.</summary>
-    public int Version { get; }
+    public int Version
+    {
+        get;
+    }
 
     /// <summary>The node definitions in evaluation order, with each operand before the operations that use it.</summary>
-    public IReadOnlyList<NetworkNode> Nodes { get; }
+    public IReadOnlyList<NetworkNode> Nodes
+    {
+        get;
+    }
 
-    /// <summary>The input node's identifier.</summary>
-    public Guid InputId { get; }
-    /// <summary>The output node's identifier.</summary>
-    public Guid OutputId { get; }
+    /// <summary>The input nodes in evaluation order.</summary>
+    public IReadOnlyList<NetworkNode> Inputs
+    {
+        get;
+    }
 
-    /// <summary>The required input dimensions, or an empty list for a scalar.</summary>
-    public IReadOnlyList<int> InputShape => _shapes[InputId];
-    /// <summary>The output dimensions, or an empty list for a scalar.</summary>
-    public IReadOnlyList<int> OutputShape => _shapes[OutputId];
+    /// <summary>The output nodes in their configured order.</summary>
+    public IReadOnlyList<NetworkNode> Outputs
+    {
+        get;
+    }
+
+    /// <summary>The sole input identifier. Throws when the network has multiple inputs.</summary>
+    public Guid InputId => Inputs.Count == 1
+        ? Inputs[0].Id
+        : throw new InvalidOperationException("Use Inputs for a network with multiple input nodes.");
+
+    /// <summary>The sole output identifier. Throws when the network has multiple outputs.</summary>
+    public Guid OutputId => Outputs.Count == 1
+        ? Outputs[0].Id
+        : throw new InvalidOperationException("Use Outputs for a network with multiple output nodes.");
+
+    /// <summary>The sole input's dimensions. Use GetShape for networks with multiple inputs.</summary>
+    public IReadOnlyList<int> InputShape => GetShape(InputId);
+
+    /// <summary>The sole output's dimensions. Use GetShape for networks with multiple outputs.</summary>
+    public IReadOnlyList<int> OutputShape => GetShape(OutputId);
 
     internal Network(NetworkGraph graph)
     {
         GraphId = graph.Id;
         Version = graph.Version;
-        OutputId = graph.OutputId ?? throw new InvalidOperationException("Choose the network output.");
+
+        if (graph.OutputIds.Count == 0)
+            throw new NetworkValidationException(NetworkValidationError.MissingOutput,
+                "Choose at least one network output.");
 
         var definitions = graph.Nodes.ToDictionary(node => node.Id);
         var ordered = new List<NetworkNode>();
         var orderedIds = new HashSet<Guid>();
-        var traversal = GraphTraversal.Traverse(OutputId, id => definitions[id].Inputs);
 
-        foreach (var id in traversal)
+        foreach (var output in graph.OutputIds)
         {
-            var node = definitions[id];
+            var traversal = GraphTraversal.Traverse(output, id => definitions[id].Inputs);
 
-            // Em uma rede sem ciclos, a pós-ordem entrega todas as entradas antes
-            // de quem depende delas. Uma entrada ainda não ordenada indica um ciclo.
-            if (node.Inputs.Any(input => !orderedIds.Contains(input)))
-                throw new InvalidOperationException("Network connections contain a cycle.");
+            foreach (var id in traversal)
+            {
+                if (orderedIds.Contains(id))
+                    continue;
 
-            orderedIds.Add(id);
-            ordered.Add(node);
+                var node = definitions[id];
+
+                if (node.Inputs.Any(input => !orderedIds.Contains(input)))
+                    throw new NetworkValidationException(NetworkValidationError.Cycle,
+                        "Network connections contain a cycle.");
+
+                orderedIds.Add(id);
+                ordered.Add(node);
+            }
         }
 
         if (ordered.Count != definitions.Count)
-            throw new InvalidOperationException("Every node must be connected to the output.");
+            throw new NetworkValidationException(NetworkValidationError.DisconnectedNode,
+                "Every node must be connected to at least one output.");
 
-        var inputs = ordered.Where(node => node.Kind == NetworkNodeKind.Input).ToArray();
+        Inputs = ordered.Where(node => node.Kind == NetworkNodeKind.Input).ToList().AsReadOnly();
 
-        if (inputs.Length != 1)
-            throw new InvalidOperationException("This version requires exactly one input node.");
+        if (Inputs.Count == 0)
+            throw new NetworkValidationException(NetworkValidationError.MissingInput,
+                "The network requires at least one input node.");
 
-        InputId = inputs[0].Id;
+        Outputs = Array.AsReadOnly(graph.OutputIds.Select(id => definitions[id]).ToArray());
         Nodes = ordered.AsReadOnly();
 
         foreach (var node in Nodes)
@@ -66,7 +105,8 @@ public sealed class Network : Module
             _shapes[node.Id] = node.Kind == NetworkNodeKind.Operation
                 ? Array.AsReadOnly(NetworkOperations.InferShape(
                     node.Operation!.Value,
-                    [.. node.Inputs.Select(id => _shapes[id].ToArray())]
+                    [.. node.Inputs.Select(id => _shapes[id].ToArray())],
+                    node.Options
                 ))
                 : node.Shape;
 
@@ -97,23 +137,33 @@ public sealed class Network : Module
     /// <summary>Evaluates the network using its current parameter values.</summary>
     /// <param name="input">A tensor whose shape exactly matches <see cref="InputShape"/>.</param>
     /// <remarks>Use an <see cref="Autograd.NoGrad"/> scope to evaluate without recording a differentiation graph.</remarks>
-    public Tensor Forward(Tensor input) => Execute(input, null);
-
-    internal Tensor Execute(Tensor input, Dictionary<Tensor, Guid>? sources)
+    public Tensor Forward(Tensor input)
     {
-        ArgumentNullException.ThrowIfNull(input);
+        var inputId = InputId;
+        var outputId = OutputId;
 
-        if (!input.HasShape(InputShape))
-            throw new ArgumentException("Input shape does not match the network.", nameof(input));
+        return Execute(new Dictionary<Guid, Tensor> { [inputId] = input }, null)[outputId];
+    }
 
-        var values = new Dictionary<Guid, Tensor>(_values) { [InputId] = input };
+    /// <summary>Evaluates all outputs once, reusing shared intermediate calculations.</summary>
+    /// <param name="inputs">Exactly one tensor per input node ID, with the node's declared shape.</param>
+    public IReadOnlyDictionary<Guid, Tensor> Forward(IReadOnlyDictionary<Guid, Tensor> inputs) => Execute(inputs, null);
+
+    internal IReadOnlyDictionary<Guid, Tensor> Execute(
+        IReadOnlyDictionary<Guid, Tensor> inputs,
+        Dictionary<Tensor, Guid>? sources)
+    {
+        ValidateBindings(inputs, Inputs, "Input");
+        var values = new Dictionary<Guid, Tensor>(_values);
+        foreach (var (id, value) in inputs)
+            values[id] = value;
 
         foreach (var node in Nodes)
         {
             if (node.Kind == NetworkNodeKind.Operation)
             {
                 var operands = node.Inputs.Select(id => values[id]).ToArray();
-                values[node.Id] = NetworkOperations.Evaluate(node.Operation!.Value, operands);
+                values[node.Id] = NetworkOperations.Evaluate(node.Operation!.Value, operands, node.Options);
 
                 if (sources is not null)
                     AssociateCalculationsWithNode(values[node.Id], node.Id, sources);
@@ -122,11 +172,27 @@ public sealed class Network : Module
             sources?[values[node.Id]] = node.Id;
         }
 
-        return values[OutputId];
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, Tensor>(
+            Outputs.ToDictionary(node => node.Id, node => values[node.Id]));
+    }
+
+    internal void ValidateBindings(IReadOnlyDictionary<Guid, Tensor> values, IReadOnlyList<NetworkNode> nodes,
+        string role)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+
+        if (values.Count != nodes.Count || nodes.Any(node => !values.ContainsKey(node.Id)))
+            throw new ArgumentException($"{role} tensors must match the network node IDs exactly.", nameof(values));
+
+        foreach (var node in nodes)
+            if (values[node.Id] is not { } value || !value.HasShape(GetShape(node.Id)))
+                throw new ArgumentException($"{role} shape does not match node '{node.Name}'.", nameof(values));
     }
 
     private static void AssociateCalculationsWithNode(
-        Tensor output, Guid nodeId, IReadOnlyDictionary<Tensor, Guid> knownOutputs)
+        Tensor output,
+        Guid nodeId,
+        IReadOnlyDictionary<Tensor, Guid> knownOutputs)
     {
         if (knownOutputs.ContainsKey(output))
             return;

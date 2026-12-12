@@ -5,15 +5,18 @@ namespace LucidTensor.Core;
 public sealed class NetworkGraph
 {
     private readonly List<NetworkNode> _nodes = [];
+    private readonly List<Guid> _outputIds = [];
 
     /// <summary>The graph identifier shared by networks built from this definition and their training snapshots.</summary>
     public Guid Id { get; } = Guid.NewGuid();
-    /// <summary>A revision counter incremented whenever a node is added, updated, or removed, or the output is selected.</summary>
+    /// <summary>A revision counter incremented whenever a node is added, updated, or removed, or the selected outputs change.</summary>
     public int Version { get; private set; }
     /// <summary>The node definitions in insertion order.</summary>
     public IReadOnlyList<NetworkNode> Nodes => _nodes.AsReadOnly();
-    /// <summary>The selected output node's identifier, or null before an output is selected.</summary>
-    public Guid? OutputId { get; private set; }
+    /// <summary>The sole output identifier, or null when there is not exactly one output.</summary>
+    public Guid? OutputId => _outputIds.Count == 1 ? _outputIds[0] : null;
+    /// <summary>The selected output identifiers in their configured order.</summary>
+    public IReadOnlyList<Guid> OutputIds => _outputIds.AsReadOnly();
 
     /// <summary>Adds an input with a fixed shape.</summary>
     /// <param name="name">A nonempty, non-whitespace display name.</param>
@@ -21,7 +24,9 @@ public sealed class NetworkGraph
     public NetworkNode AddInput(string name, params int[] shape)
         => Add(new NetworkNode
         {
-            Name = name, Kind = NetworkNodeKind.Input, Shape = CopyInputShape(shape)
+            Name = name,
+            Kind = NetworkNodeKind.Input,
+            Shape = CopyInputShape(shape)
         });
 
     /// <summary>Adds a trainable parameter by copying its initial shape and values.</summary>
@@ -43,17 +48,41 @@ public sealed class NetworkGraph
     public NetworkNode AddOperation(string name, NetworkOperation operation, params NetworkNode[] inputs)
         => Add(new NetworkNode
         {
-            Name = name, Kind = NetworkNodeKind.Operation, Operation = operation, Inputs = GetInputIds(inputs)
+            Name = name,
+            Kind = NetworkNodeKind.Operation,
+            Operation = operation,
+            Inputs = GetInputIds(inputs)
         });
 
-    /// <summary>Selects an existing node in this graph as the network output.</summary>
+    /// <summary>Replaces the selected outputs with one existing node in this graph.</summary>
     public void SetOutput(NetworkNode node)
     {
         Find(node);
 
-        OutputId = node.Id;
-
+        _outputIds.Clear();
+        _outputIds.Add(node.Id);
         Version++;
+    }
+
+    /// <summary>Adds a node to the network outputs without changing existing outputs.</summary>
+    public void AddOutput(NetworkNode node)
+    {
+        Find(node);
+
+        if (_outputIds.Contains(node.Id))
+            return;
+
+        _outputIds.Add(node.Id);
+        Version++;
+    }
+
+    /// <summary>Stops exposing a node as an output without removing it from the graph.</summary>
+    public void RemoveOutput(NetworkNode node)
+    {
+        Find(node);
+
+        if (_outputIds.Remove(node.Id))
+            Version++;
     }
 
     /// <summary>Replaces a node's display name and returns its updated definition.</summary>
@@ -114,6 +143,19 @@ public sealed class NetworkGraph
         return Replace(current with { Operation = operation });
     }
 
+    /// <summary>Changes the immutable options of an operation node, preserving its connections.</summary>
+    /// <remarks>Axis and slope compatibility are checked when building the network.</remarks>
+    public NetworkNode SetOperationOptions(NetworkNode node, OperationOptions options)
+    {
+        var current = Find(node);
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (current.Kind != NetworkNodeKind.Operation)
+            throw new ArgumentException("Node is not an operation.", nameof(node));
+
+        return Replace(current with { Options = options });
+    }
+
     /// <summary>Replaces an operation node's operand connections and returns its updated definition.</summary>
     /// <param name="node">An operation node in this graph.</param>
     /// <param name="inputs">Existing nodes in this graph in operand order; repeated nodes are allowed.</param>
@@ -129,7 +171,7 @@ public sealed class NetworkGraph
     }
 
     /// <summary>Removes a node that is not used as an operand by any node in this graph.</summary>
-    /// <remarks>Removing the selected output clears <see cref="OutputId"/>. Select an output before building again.</remarks>
+    /// <remarks>Removing a selected output also removes it from <see cref="OutputIds"/>. At least one output must remain before building.</remarks>
     /// <exception cref="InvalidOperationException">A node still uses this node as an operand.</exception>
     public void RemoveNode(NetworkNode node)
     {
@@ -140,15 +182,14 @@ public sealed class NetworkGraph
 
         _nodes.Remove(current);
 
-        if (OutputId == current.Id)
-            OutputId = null;
+        _outputIds.Remove(current.Id);
 
         Version++;
     }
 
     /// <summary>Validates the definition and creates a network with independent copies of the initial parameter values.</summary>
     /// <remarks>Later changes to this graph do not change previously built networks.</remarks>
-    /// <exception cref="InvalidOperationException">No output is selected, the graph does not have exactly one input, a node is disconnected from the output, or the connections, operand counts, or shapes are invalid.</exception>
+    /// <exception cref="InvalidOperationException">No output is selected, the graph has no input, a node is disconnected from every output, or the connections, operand counts, or shapes are invalid.</exception>
     public Network Build() => new(this);
 
     private NetworkNode AddValue(string name, Tensor value, NetworkNodeKind kind)

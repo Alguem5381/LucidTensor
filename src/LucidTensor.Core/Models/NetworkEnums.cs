@@ -36,5 +36,15 @@ public enum NetworkOperation
     /// <summary>The sum of all elements of one operand, as a rank-zero tensor.</summary>
     Sum,
     /// <summary>The arithmetic mean of all elements of one operand, as a rank-zero tensor.</summary>
-    Mean
+    Mean,
+    /// <summary>Elementwise rectified linear activation.</summary>
+    Relu,
+    /// <summary>Elementwise rectified linear activation with a configurable negative slope.</summary>
+    LeakyRelu,
+    /// <summary>Elementwise logistic sigmoid.</summary>
+    Sigmoid,
+    /// <summary>Elementwise hyperbolic tangent.</summary>
+    Tanh,
+    /// <summary>Probabilities normalized along a configurable dimension.</summary>
+    Softmax
 }
