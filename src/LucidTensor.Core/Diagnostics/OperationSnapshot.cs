@@ -15,13 +15,18 @@ public sealed class OperationSnapshot
     /// <summary>The network node associated with this calculation, or null when unknown.</summary>
     public Guid? SourceNodeId { get; }
 
+    /// <summary>The immutable options used by this calculation.</summary>
+    public OperationOptions Options { get; }
+
     internal OperationSnapshot(
         string name,
         TensorSnapshot[] inputs,
         int? forwardTensorId,
-        Guid? sourceNodeId = null)
+        Guid? sourceNodeId = null,
+        OperationOptions? options = null)
     {
         Name = name;
+        Options = options ?? OperationOptions.Default;
         Inputs = Array.AsReadOnly(inputs);
         ForwardTensorId = forwardTensorId;
         SourceNodeId = sourceNodeId;

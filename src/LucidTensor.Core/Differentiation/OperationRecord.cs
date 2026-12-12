@@ -15,9 +15,14 @@ public sealed class OperationRecord
     /// <summary>Whether the saved inputs and derivative have been discarded, preventing another backward pass.</summary>
     public bool IsReleased => _propagateGradient is null;
 
-    internal OperationRecord(string name, Tensor[] inputs, Func<Tensor, Tensor[]> propagateGradient)
+    /// <summary>The immutable options used by the forward calculation.</summary>
+    public OperationOptions Options { get; }
+
+    internal OperationRecord(string name, Tensor[] inputs, Func<Tensor, Tensor[]> propagateGradient,
+        OperationOptions? options = null)
     {
         Name = name;
+        Options = options ?? OperationOptions.Default;
         Inputs = Array.AsReadOnly(inputs);
 
         _versions = [.. inputs.Select(input => input.Version)];

@@ -1,18 +1,11 @@
 namespace LucidTensor.Core;
 
-/// <summary>Updates trainable tensors using their stored gradients.</summary>
-public interface IOptimizer
-{
-    /// <summary>The scale applied to parameter updates.</summary>
-    float LearningRate { get; set; }
-    /// <summary>Applies one update to the supplied parameters using their stored gradients.</summary>
-    void Step(IReadOnlyList<Tensor> parameters);
-}
-
-/// <summary>Stochastic gradient descent without momentum, updating each parameter by subtracting its gradient times the learning rate.</summary>
+/// <summary>Stochastic gradient descent, optionally retaining momentum between updates.</summary>
 public sealed class Sgd : IOptimizer
 {
-    /// <summary>The finite, positive learning rate used for subsequent updates.</summary>
+    private readonly Dictionary<Tensor, (Tensor Velocity, long Step)> _states = [];
+
+    /// <inheritdoc/>
     public float LearningRate
     {
         get;
@@ -25,46 +18,47 @@ public sealed class Sgd : IOptimizer
         }
     }
 
-    /// <summary>Creates an optimizer with the specified learning rate.</summary>
-    /// <param name="learningRate">A finite, positive value.</param>
-    public Sgd(float learningRate = 0.01f) => LearningRate = learningRate;
+    /// <summary>The momentum factor in [0,1). Zero preserves ordinary SGD.</summary>
+    public float Momentum { get; }
+    /// <inheritdoc/>
+    public string Name => Momentum == 0 ? "Sgd" : "SgdMomentum";
 
-    /// <summary>Updates the supplied parameter tensors in place without clearing their gradients.</summary>
-    /// <param name="parameters">Leaf tensors with finite gradients of exactly the same shape as their values.</param>
-    /// <exception cref="InvalidOperationException">A tensor is not a leaf, has no gradient, or has a mismatched shape or non-finite gradient.</exception>
-    public void Step(IReadOnlyList<Tensor> parameters)
+    /// <summary>Creates SGD with a positive learning rate and an optional momentum factor in [0,1).</summary>
+    public Sgd(float learningRate = .01f, float momentum = 0)
     {
-        // Validar tudo antes de escrever evita atualizar só parte dos parâmetros.
-        foreach (var parameter in parameters)
-        {
-            if (!parameter.IsLeaf ||
-                parameter.Grad is not { } gradient ||
-                !parameter.HasSameShape(gradient))
-                throw new InvalidOperationException("Each parameter needs a gradient of the same shape.");
+        if (!float.IsFinite(momentum) || momentum < 0 || momentum >= 1)
+            throw new ArgumentOutOfRangeException(nameof(momentum));
 
-            foreach (var value in gradient.Data)
-                if (!float.IsFinite(value))
-                    throw new InvalidOperationException("Parameter gradients must be finite.");
-        }
-
-        using var noGrad = Autograd.NoGrad();
-
-        foreach (var parameter in parameters)
-            parameter.AddInPlace(parameter.Grad!, -LearningRate);
+        LearningRate = learningRate;
+        Momentum = momentum;
     }
-}
 
-/// <summary>Differentiable functions for comparing network predictions with target values.</summary>
-public static class LossFunctions
-{
-    /// <summary>Returns the mean of the squared elementwise differences as a rank-zero tensor.</summary>
-    /// <param name="prediction">The predicted values.</param>
-    /// <param name="target">The expected values, with exactly the same shape as the prediction.</param>
-    /// <exception cref="ArgumentException">Prediction and target shapes differ; scalar broadcasting is not accepted.</exception>
-    public static Tensor MeanSquaredError(Tensor prediction, Tensor target)
+    /// <inheritdoc/>
+    public void Step(IReadOnlyList<Tensor> parameters)
+        => OptimizerStep.Run(parameters, LearningRate, false, Propose);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<OptimizerStepDetails?> StepWithSnapshot(IReadOnlyList<Tensor> parameters)
+        => OptimizerStep.Run(parameters, LearningRate, true, Propose);
+
+    private OptimizerProposal Propose(Tensor parameter, Tensor gradient, bool capture)
     {
-        return prediction.HasSameShape(target)
-            ? (prediction - target).Square().Mean()
-            : throw new ArgumentException("Prediction and target shapes must match.", nameof(target));
+        if (Momentum == 0)
+            return new OptimizerProposal(gradient);
+
+        _states.TryGetValue(parameter, out var previous);
+        var velocity = previous.Velocity ?? new Tensor(parameter.Shape.ToArray(), new float[parameter.Length]);
+        var next = Momentum * velocity + gradient;
+        var step = previous.Step + 1;
+        var details = capture
+            ? new OptimizerStepDetails(step, new() { ["Momentum"] = Momentum },
+                new()
+                {
+                    ["PreviousVelocity"] = velocity.Data.ToArray().Select(value => (double)value).ToArray(),
+                    ["Velocity"] = next.Data.ToArray().Select(value => (double)value).ToArray()
+                })
+            : null;
+
+        return new OptimizerProposal(next, () => _states[parameter] = (next, step), details);
     }
 }

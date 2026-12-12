@@ -67,17 +67,18 @@ public sealed partial class Tensor
         Tensor result,
         string name,
         Tensor[] inputs,
-        Func<Tensor, Tensor[]> propagateGradient)
+        Func<Tensor, Tensor[]> propagateGradient,
+        OperationOptions? options = null)
     {
         if (Autograd.IsRecording && inputs.Any(input => input.RequiresGrad))
         {
             result.RequiresGrad = true;
-            result.Creator = new OperationRecord(name, inputs, propagateGradient);
+            result.Creator = new OperationRecord(name, inputs, propagateGradient, options);
         }
 
         // A observação fica fora da condição de autograd para enxergar também
         // as operações do backward, executadas com NoGrad ativo.
-        SnapshotBuilder.Record(result, name, inputs);
+        SnapshotBuilder.Record(result, name, inputs, options);
 
         return result;
     }
