@@ -1,0 +1,404 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:scottPlot="clr-namespace:ScottPlot.Avalonia;assembly=ScottPlot.Avalonia"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Views.TrainingView"
+    x:DataType="vm:TrainingViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#637584" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+
+        <Style Selector="Border.metric">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid
+        RowDefinitions="Auto,Auto,*,Auto"
+        Background="#F7FAFA"
+        Margin="12"
+        RowSpacing="10">
+        <Grid
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12"
+            Margin="{Binding (controls:SidebarLayout.OverlayInsets), RelativeSource={RelativeSource Self}}">
+            <StackPanel
+                VerticalAlignment="Center"
+                Spacing="3"
+                Margin="44,0,0,0">
+                <TextBlock
+                    Text="Treinamento"
+                    FontSize="18"
+                    FontWeight="Bold" />
+
+                <TextBlock
+                    Text="{Binding DatasetName}"
+                    Classes="label"
+                    TextTrimming="CharacterEllipsis"
+                    MaxLines="1" />
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <Button
+                    Content="Configurações"
+                    ToolTip.Tip="Épocas, aprendizagem e reprodução">
+                    <Button.Flyout>
+                        <Flyout
+                            Placement="Bottom">
+                            <StackPanel
+                                Width="260"
+                                Spacing="7">
+                                <TextBlock
+                                    Text="{Binding Workspace.OptimizerDescription}"
+                                    FontWeight="SemiBold" />
+
+                                <TextBlock
+                                    Text="Escolha o otimizador e as funções de erro em Construção → Treino."
+                                    Classes="label" />
+
+                                <TextBlock
+                                    Text="Épocas"
+                                    Classes="label" />
+
+                                <TextBox
+                                    x:Name="EpochsInput"
+                                    Text="{Binding Epochs}"
+                                    IsReadOnly="{Binding IsBusy}" />
+
+                                <TextBlock
+                                    Text="Taxa de aprendizagem"
+                                    Classes="label" />
+
+                                <TextBox
+                                    Text="{Binding LearningRate}"
+                                    IsReadOnly="{Binding IsBusy}" />
+
+                                <TextBlock
+                                    Text="Velocidade"
+                                    Classes="label" />
+
+                                <Slider
+                                    Minimum="0"
+                                    Maximum="100"
+                                    Value="{Binding Speed}" />
+
+                                <CheckBox
+                                    Content="Guardar cálculos para reprodução"
+                                    IsChecked="{Binding CaptureSnapshots}"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    FontSize="12"
+                                    ToolTip.Tip="Guardar cada passo ocupa mais memória. Também é possível acompanhar um novo passo diretamente em Rede Neural." />
+
+                                <TextBlock
+                                    Text="Divisão dos dados"
+                                    Classes="label" />
+
+                                <TextBlock
+                                    Text="{Binding DataCompatibilityMessage}"
+                                    FontSize="12"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button
+                    x:Name="EvaluateTest"
+                    Content="Avaliar teste"
+                    Command="{Binding EvaluateTestCommand}"
+                    ToolTip.Tip="Avalia os dados reservados sem alterar os parâmetros." />
+
+                <Button
+                    Content="Parar"
+                    Command="{Binding TrainCancelCommand}"
+                    IsVisible="{Binding IsTraining}" />
+
+                <Button
+                    Content="Cancelar avaliação"
+                    Command="{Binding EvaluateTestCancelCommand}"
+                    IsVisible="{Binding Workspace.IsEvaluating}" />
+
+                <Button
+                    x:Name="StartTraining"
+                    Content="Treinar"
+                    Command="{Binding TrainCommand}"
+                    Background="#239BBF"
+                    Foreground="White" />
+            </StackPanel>
+        </Grid>
+
+        <Grid
+            Grid.Row="1"
+            ColumnDefinitions="*,*,*"
+            ColumnSpacing="8">
+            <Border
+                Classes="metric">
+                <StackPanel
+                    Spacing="3">
+                    <TextBlock
+                        Text="Treino"
+                        Foreground="#168CA7"
+                        FontSize="12"
+                        FontWeight="Bold" />
+
+                    <TextBlock
+                        Text="{Binding TrainingValue}"
+                        FontSize="21" />
+
+                    <TextBlock
+                        Text="{Binding SelectedMetric.Name}"
+                        Classes="label" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                Classes="metric">
+                <StackPanel
+                    Spacing="3">
+                    <TextBlock
+                        Text="Validação"
+                        Foreground="#B56B25"
+                        FontSize="12"
+                        FontWeight="Bold" />
+
+                    <TextBlock
+                        Text="{Binding ValidationValue}"
+                        FontSize="21" />
+
+                    <TextBlock
+                        Text="{Binding SelectedMetric.Name}"
+                        Classes="label" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Column="2"
+                Classes="metric">
+                <StackPanel
+                    Spacing="3">
+                    <TextBlock
+                        Text="Teste"
+                        Foreground="#8255AC"
+                        FontSize="12"
+                        FontWeight="Bold" />
+
+                    <TextBlock
+                        Text="{Binding TestValue}"
+                        FontSize="21" />
+
+                    <TextBlock
+                        Text="{Binding TestCaption}"
+                        Classes="label" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid
+            Grid.Row="2"
+            RowDefinitions="Auto,*"
+            RowSpacing="6">
+            <Grid
+                ColumnDefinitions="Auto,*,Auto,*"
+                ColumnSpacing="8">
+                <TextBlock
+                    Text="Saída"
+                    Classes="label"
+                    VerticalAlignment="Center" />
+
+                <ComboBox
+                    x:Name="EvaluationOutputSelector"
+                    Grid.Column="1"
+                    ItemsSource="{Binding Outputs}"
+                    SelectedItem="{Binding SelectedOutput}"
+                    MaxWidth="320"
+                    HorizontalAlignment="Left"
+                    MinWidth="150">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate
+                            x:DataType="vm:EvaluationOutput">
+                            <TextBlock
+                                Text="{Binding Name}"
+                                TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock
+                    Grid.Column="2"
+                    Text="Métrica"
+                    Classes="label"
+                    VerticalAlignment="Center" />
+
+                <ComboBox
+                    Grid.Column="3"
+                    ItemsSource="{Binding Metrics}"
+                    SelectedItem="{Binding SelectedMetric}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate
+                            x:DataType="vm:MetricChoice">
+                            <TextBlock
+                                Text="{Binding Name}"
+                                TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+
+            <TabControl
+                Grid.Row="1"
+                SelectedIndex="{Binding SelectedTab}">
+                <TabItem
+                    Header="Evolução">
+                    <Grid
+                        RowDefinitions="Auto,*,Auto"
+                        RowSpacing="6">
+                        <Grid
+                            ColumnDefinitions="*,Auto"
+                            Margin="0,6,0,0">
+                            <TextBlock
+                                Text="{Binding ChartTitle}"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                VerticalAlignment="Center" />
+
+                            <CheckBox
+                                Grid.Column="1"
+                                Content="Acompanhar"
+                                IsChecked="{Binding FollowTraining}"
+                                FontSize="11"
+                                ToolTip.Tip="Ajustar os eixos enquanto o treinamento avança. Desative para explorar o gráfico." />
+                        </Grid>
+
+                        <Grid
+                            Grid.Row="1"
+                            Background="White">
+                            <scottPlot:AvaPlot
+                                x:Name="GraficoPlot"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+
+                            <TextBlock
+                                Text="Complete uma época para acompanhar a evolução."
+                                IsVisible="{Binding !HasEpochs}"
+                                Classes="label"
+                                Background="#EEFFFFFF"
+                                Padding="12"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False" />
+                        </Grid>
+
+                        <TextBlock
+                            Grid.Row="2"
+                            Text="{Binding ChartHint}"
+                            Classes="label" />
+                    </Grid>
+                </TabItem>
+
+                <TabItem
+                    Header="Resultados">
+                    <Grid
+                        RowDefinitions="Auto,Auto,*,Auto"
+                        RowSpacing="8"
+                        Margin="0,8,0,0">
+                        <Grid
+                            ColumnDefinitions="*,180"
+                            ColumnSpacing="8">
+                            <TextBlock
+                                Text="{Binding ResultsTitle}"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                VerticalAlignment="Center" />
+
+                            <ComboBox
+                                Grid.Column="1"
+                                ItemsSource="{Binding EvaluationSets}"
+                                SelectedItem="{Binding SelectedSet}" />
+                        </Grid>
+
+                        <TextBlock
+                            Grid.Row="1"
+                            Text="{Binding ResultSummary}"
+                            Classes="label" />
+
+                        <Grid
+                            Grid.Row="2"
+                            Background="White">
+                            <scottPlot:AvaPlot
+                                x:Name="PredictionsPlot"
+                                IsVisible="{Binding ShowPredictions}" />
+
+                            <ScrollViewer
+                                IsVisible="{Binding ShowConfusion}"
+                                HorizontalScrollBarVisibility="Auto"
+                                VerticalScrollBarVisibility="Auto">
+                                <controls:ConfusionMatrixView
+                                    Data="{Binding Confusion}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                            </ScrollViewer>
+
+                            <TextBlock
+                                Text="{Binding ResultsEmptyMessage}"
+                                IsVisible="{Binding !HasSelectedReport}"
+                                Classes="label"
+                                MaxWidth="340"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="16" />
+                        </Grid>
+
+                        <TextBlock
+                            Grid.Row="3"
+                            Text="{Binding ResultsHint}"
+                            Classes="label" />
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+
+        <Grid
+            Grid.Row="3"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12">
+            <StackPanel
+                Spacing="3">
+                <TextBlock
+                    Text="{Binding TrainingStatus}"
+                    FontSize="12" />
+
+                <TextBlock
+                    Text="{Binding ErrorMessage}"
+                    Foreground="#AD413C"
+                    Classes="label" />
+            </StackPanel>
+
+            <TextBlock
+                Grid.Column="1"
+                Text="{Binding EpochCaption}"
+                Classes="label"
+                VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</UserControl>
