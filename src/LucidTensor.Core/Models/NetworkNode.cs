@@ -21,5 +21,8 @@ public sealed record NetworkNode
     /// <remarks>Use <see cref="Network.GetParameter"/> for a parameter's current trained values.</remarks>
     public IReadOnlyList<float> Data { get; internal init; } = [];
 
+    /// <summary>The immutable configuration used by parameterized operations.</summary>
+    public OperationOptions Options { get; internal init; } = OperationOptions.Default;
+
     internal NetworkNode() { }
 }

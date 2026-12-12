@@ -9,6 +9,8 @@ public sealed class TensorSnapshot
 
     /// <summary>The network node represented by this tensor, or null when no node is associated.</summary>
     public Guid? SourceNodeId { get; }
+    /// <summary>The output node whose expected value this tensor represents, or null for other tensors.</summary>
+    public Guid? TargetNodeId { get; }
 
     /// <summary>The captured dimension sizes. Empty for a scalar.</summary>
     public IReadOnlyList<int> Shape { get; }
@@ -25,10 +27,14 @@ public sealed class TensorSnapshot
     /// <summary>The captured creating operation, or null when no operation was available.</summary>
     public OperationSnapshot? Creator { get; internal set; }
 
-    internal TensorSnapshot(int id, Tensor tensor, Guid? sourceNodeId = null)
+    /// <summary>The differentiation steps in execution order, populated only on the root returned by backward capture.</summary>
+    public IReadOnlyList<BackwardStepSnapshot> BackwardSteps { get; internal set; } = [];
+
+    internal TensorSnapshot(int id, Tensor tensor, Guid? sourceNodeId = null, Guid? targetNodeId = null)
     {
         Id = id;
         SourceNodeId = sourceNodeId;
+        TargetNodeId = targetNodeId;
 
         // As novas coleções preservam os valores mesmo que o tensor original seja
         // atualizado depois. Os wrappers impedem alterar os dados pela API da foto.

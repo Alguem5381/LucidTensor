@@ -18,6 +18,10 @@ public sealed class TrainingSnapshot
     public int GraphVersion { get; }
     /// <summary>The network node definitions at capture time. Parameter data contains initial values; see <see cref="NodeValues"/> for captured values.</summary>
     public IReadOnlyList<NetworkNode> Nodes { get; }
+    /// <summary>The input node identifiers of the captured network.</summary>
+    public IReadOnlyList<Guid> InputIds { get; }
+    /// <summary>The output node identifiers of the captured network.</summary>
+    public IReadOnlyList<Guid> OutputIds { get; }
     /// <summary>The captured loss tensor, from which the forward calculations and gradients can be traversed.</summary>
     public TensorSnapshot Root { get; }
     /// <summary>The tensors reachable from <see cref="Root"/> that are associated with network nodes, keyed by node identifier.</summary>
@@ -25,13 +29,27 @@ public sealed class TrainingSnapshot
     /// <summary>The parameter values before and after the update, together with the gradients used.</summary>
     public IReadOnlyList<ParameterUpdate> Updates { get; }
 
-    internal TrainingSnapshot(Network network, TensorSnapshot root, ParameterUpdate[] updates)
+    /// <summary>The optimizer type used for this update.</summary>
+    public string OptimizerName { get; }
+    /// <summary>The learning rate configured before the captured optimizer step.</summary>
+    public float LearningRate { get; }
+
+    internal TrainingSnapshot(
+        Network network,
+        TensorSnapshot root,
+        ParameterUpdate[] updates,
+        string optimizerName,
+        float learningRate)
     {
         GraphId = network.GraphId;
         GraphVersion = network.Version;
         Nodes = network.Nodes;
+        InputIds = Array.AsReadOnly(network.Inputs.Select(node => node.Id).ToArray());
+        OutputIds = Array.AsReadOnly(network.Outputs.Select(node => node.Id).ToArray());
         Root = root;
         Updates = Array.AsReadOnly(updates);
+        OptimizerName = optimizerName;
+        LearningRate = learningRate;
 
         var values = new Dictionary<Guid, TensorSnapshot>();
 

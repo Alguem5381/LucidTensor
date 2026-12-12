@@ -1,18 +1,107 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:vm="using:LucidTensor.UI.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="LucidTensor.UI.Views.MainView"
-             x:DataType="vm:MainViewModel">
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    xmlns:views="using:LucidTensor.UI.Views"
+    xmlns:construction="using:LucidTensor.UI.Construction"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Views.MainView"
+    x:DataType="vm:MainViewModel"
+    Background="White"
+    Foreground="#1E1E1E"
+    FontFamily="{StaticResource NunitoFont}">
+    <UserControl.DataTemplates>
+        <DataTemplate
+            DataType="vm:TrainingViewModel">
+            <views:TrainingView />
+        </DataTemplate>
 
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
+        <DataTemplate
+            DataType="vm:TrainingPlaybackViewModel">
+            <views:TrainingPlaybackView />
+        </DataTemplate>
+
+        <DataTemplate
+            DataType="construction:NetworkConstructionViewModel">
+            <construction:NetworkConstructionView />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <UserControl.Styles>
+        <Style Selector="RadioButton.navigation">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="#263B48" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="6"
+                        Padding="{TemplateBinding Padding}">
+                        <ContentPresenter
+                            Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="RadioButton.navigation:pointerover">
+            <Setter Property="Background" Value="#F0F7F7" />
+        </Style>
+
+        <Style Selector="RadioButton.navigation:checked">
+            <Setter Property="Background" Value="#E1F3F3" />
+            <Setter Property="Foreground" Value="#137C97" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </UserControl.Styles>
+
+    <controls:SidebarLayout
+        x:Name="NavigationLayout"
+        PaneTitle="Navegação"
+        PaneWidth="176"
+        IsPaneOpen="{Binding IsNavigationOpen, Mode=TwoWay}">
+        <controls:SidebarLayout.PaneContent>
+            <StackPanel
+                Margin="8,4"
+                Spacing="3">
+                <RadioButton
+                    Classes="navigation"
+                    GroupName="Menu"
+                    Content="Treinamento"
+                    IsChecked="{Binding IsTrainingPage, Mode=OneWay}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="{Binding Training}" />
+
+                <RadioButton
+                    Classes="navigation"
+                    GroupName="Menu"
+                    Content="Rede Neural"
+                    IsChecked="{Binding IsPlaybackPage, Mode=OneWay}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="{Binding Playback}" />
+
+                <RadioButton
+                    Classes="navigation"
+                    GroupName="Menu"
+                    Content="Construção"
+                    IsChecked="{Binding IsConstructionPage, Mode=OneWay}"
+                    Command="{Binding NavigateCommand}"
+                    CommandParameter="{Binding Construction}" />
+            </StackPanel>
+        </controls:SidebarLayout.PaneContent>
+
+        <controls:SidebarLayout.MainContent>
+            <ContentControl
+                x:Name="PageHost"
+                Content="{Binding CurrentPage}"
+                HorizontalContentAlignment="Stretch"
+                VerticalContentAlignment="Stretch" />
+        </controls:SidebarLayout.MainContent>
+    </controls:SidebarLayout>
 </UserControl>

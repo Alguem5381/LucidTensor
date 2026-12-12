@@ -1,0 +1,588 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:data="using:LucidTensor.UI.Data"
+    xmlns:io="using:LucidTensor.IO.Datasets"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Data.DatasetView"
+    x:DataType="data:DatasetViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#526B78" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate
+            x:Key="FieldChoice"
+            x:DataType="data:FieldSettingsViewModel">
+            <TextBlock
+                Text="{Binding Name}"
+                TextWrapping="Wrap" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid
+        Background="White">
+        <ScrollViewer
+            x:Name="DataScroll"
+            VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled">
+            <StackPanel
+                Margin="12,0"
+                Spacing="6"
+                IsEnabled="{Binding CanEdit}">
+                <Expander
+                    Classes="compact"
+                    Header="1 · Fonte dos dados"
+                    IsExpanded="{Binding !HasPreview, Mode=OneWay}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <Button
+                            x:Name="OpenDatasetFile"
+                            Content="Escolher arquivo CSV ou JSON"
+                            Click="OpenFile"
+                            HorizontalAlignment="Stretch" />
+
+                        <TextBlock
+                            Text="Ou use um link direto público"
+                            Classes="label" />
+
+                        <TextBox
+                            x:Name="SourceUrl"
+                            Text="{Binding Url}"
+                            PlaceholderText="https://…/dados.csv" />
+
+                        <Button
+                            Content="Carregar URL"
+                            Command="{Binding LoadUrlCommand}"
+                            HorizontalAlignment="Stretch" />
+
+                        <Button
+                            x:Name="LoadIris"
+                            Content="Carregar Iris"
+                            Command="{Binding IrisExampleCommand}"
+                            HorizontalAlignment="Stretch" />
+
+                        <TextBlock
+                            Text="Formato"
+                            Classes="label" />
+
+                        <ComboBox
+                            ItemsSource="{Binding Formats}"
+                            SelectedItem="{Binding SelectedFormat}" />
+
+                        <StackPanel
+                            IsVisible="{Binding IsCsv}"
+                            Spacing="6">
+                            <CheckBox
+                                Content="Primeira linha é o cabeçalho"
+                                IsChecked="{Binding HasHeader}" />
+
+                            <ComboBox
+                                ItemsSource="{Binding Separators}"
+                                SelectedItem="{Binding SelectedSeparator}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate
+                                        x:DataType="data:CsvSeparator">
+                                        <TextBlock
+                                            Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel
+                            IsVisible="{Binding IsJson}"
+                            Spacing="6">
+                            <TextBlock
+                                Text="Local da lista de registros no JSON · deixe vazio se o arquivo já for uma lista"
+                                Classes="label" />
+
+                            <TextBox
+                                Text="{Binding RecordsPointer}"
+                                PlaceholderText="Ex.: /data" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="2 · Prévia dos registros"
+                    IsVisible="{Binding HasPreview}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <TextBlock
+                            Text="{Binding PreviewCaption}"
+                            Classes="label" />
+
+                        <TextBlock
+                            Text="{Binding SourceLabel}"
+                            Classes="label" />
+
+                        <TextBox
+                            Text="{Binding Name}"
+                            PlaceholderText="Nome do conjunto de dados" />
+
+                        <ItemsControl
+                            ItemsSource="{Binding PreviewValues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate
+                                    x:DataType="data:PreviewValue">
+                                    <Grid
+                                        ColumnDefinitions="*,*"
+                                        ColumnSpacing="8"
+                                        Margin="0,3">
+                                        <TextBlock
+                                            Text="{Binding Name}"
+                                            FontWeight="Bold"
+                                            FontSize="11"
+                                            TextWrapping="Wrap" />
+
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{Binding Value}"
+                                            FontSize="11"
+                                            TextWrapping="Wrap"
+                                            MaxHeight="80"
+                                            ToolTip.Tip="{Binding Value}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="8">
+                            <Button
+                                ToolTip.Tip="Amostra anterior"
+                                AutomationProperties.Name="Amostra anterior"
+                                Command="{Binding PreviousSampleCommand}">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="6">
+                                    <controls:AppIcon
+                                        Kind="ArrowLeft" />
+
+                                    <TextBlock
+                                        Text="Amostra" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                Grid.Column="1"
+                                ToolTip.Tip="Próxima amostra"
+                                AutomationProperties.Name="Próxima amostra"
+                                Command="{Binding NextSampleCommand}">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="6">
+                                    <TextBlock
+                                        Text="Amostra" />
+
+                                    <controls:AppIcon
+                                        Kind="ArrowRight" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="3 · Rede a partir dos campos"
+                    IsExpanded="True"
+                    IsVisible="{Binding HasPreview}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <TextBlock
+                            Text="Entrada × pesos + viés. Você pode editar a rede depois."
+                            Classes="label" />
+
+                        <TextBlock
+                            Text="O que a rede deve prever?"
+                            FontWeight="Bold"
+                            FontSize="12" />
+
+                        <ComboBox
+                            x:Name="StarterTargetSelector"
+                            ItemsSource="{Binding Fields}"
+                            SelectedItem="{Binding StarterTarget}"
+                            ItemTemplate="{StaticResource FieldChoice}" />
+
+                        <TextBlock
+                            Text="Quais campos ela recebe?"
+                            FontWeight="Bold"
+                            FontSize="12" />
+
+                        <ItemsControl
+                            ItemsSource="{Binding StarterFeatures}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate
+                                    x:DataType="data:FieldSelectionViewModel">
+                                    <CheckBox
+                                        IsChecked="{Binding IsSelected}"
+                                        IsEnabled="{Binding IsAvailable}"
+                                        FontSize="11">
+                                        <TextBlock
+                                            Text="{Binding Name}"
+                                            TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button
+                            x:Name="CreateStarterNetwork"
+                            Content="Criar rede a partir da seleção"
+                            Command="{Binding CreateStarterNetworkCommand}"
+                            HorizontalAlignment="Stretch" />
+
+                        <TextBlock
+                            Text="A rede em uso só muda ao aplicar."
+                            Classes="label" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="4 · Tratamento dos campos"
+                    IsVisible="{Binding HasPreview}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <CheckBox
+                            IsChecked="{Binding SkipMissingRows}"
+                            FontSize="11">
+                            <TextBlock
+                                Text="Ignorar amostras com valores ausentes"
+                                TextWrapping="Wrap" />
+                        </CheckBox>
+
+                        <CheckBox
+                            IsChecked="{Binding SkipInvalidRows}"
+                            FontSize="11">
+                            <TextBlock
+                                Text="Ignorar amostras inválidas"
+                                TextWrapping="Wrap" />
+                        </CheckBox>
+
+                        <TextBlock
+                            Text="Linhas CSV com campos a mais ou a menos são filtradas durante a leitura; ative antes de carregar."
+                            Classes="label" />
+
+                        <TextBlock
+                            Text="Separador decimal"
+                            Classes="label" />
+
+                        <ComboBox
+                            ItemsSource="{Binding DecimalSeparators}"
+                            SelectedItem="{Binding DecimalSeparator}"
+                            MinWidth="80"
+                            HorizontalAlignment="Left" />
+
+                        <ComboBox
+                            x:Name="TreatmentFieldSelector"
+                            ItemsSource="{Binding Fields}"
+                            SelectedItem="{Binding SelectedField}"
+                            ItemTemplate="{StaticResource FieldChoice}" />
+
+                        <ContentControl
+                            Content="{Binding SelectedField}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate
+                                    x:DataType="data:FieldSettingsViewModel">
+                                    <StackPanel
+                                        Spacing="8">
+                                        <TextBlock
+                                            Text="{Binding Summary}"
+                                            Classes="label" />
+
+                                        <ComboBox
+                                            ItemsSource="{Binding Interpretations}"
+                                            SelectedItem="{Binding Interpretation}" />
+
+                                        <StackPanel
+                                            Spacing="6"
+                                            IsVisible="{Binding IsCategorical}">
+                                            <TextBlock
+                                                Text="{Binding CategoryHint}"
+                                                Classes="label" />
+
+                                            <TextBlock
+                                                Text="{Binding CategoryPreview}"
+                                                Classes="label"
+                                                MaxHeight="120" />
+                                        </StackPanel>
+
+                                        <StackPanel
+                                            Spacing="6">
+                                            <TextBlock
+                                                Text="Substituições"
+                                                FontWeight="Bold"
+                                                FontSize="12" />
+
+                                            <StackPanel
+                                                Margin="0"
+                                                Spacing="6">
+                                                <TextBlock
+                                                    Text="Deixe o valor original vazio para preencher valores ausentes."
+                                                    Classes="label" />
+
+                                                <TextBox
+                                                    Text="{Binding OriginalText}"
+                                                    PlaceholderText="Valor original" />
+
+                                                <TextBox
+                                                    Text="{Binding ReplacementText}"
+                                                    PlaceholderText="Substituir por" />
+
+                                                <Button
+                                                    Content="Adicionar substituição"
+                                                    Command="{Binding AddReplacementCommand}" />
+
+                                                <ItemsControl
+                                                    ItemsSource="{Binding Replacements}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate
+                                                            x:DataType="data:ValueReplacementViewModel">
+                                                            <StackPanel
+                                                                Spacing="3"
+                                                                Margin="0,4">
+                                                                <CheckBox
+                                                                    IsChecked="{Binding Enabled}"
+                                                                    FontSize="11">
+                                                                    <TextBlock
+                                                                        Text="{Binding DisplayValue}"
+                                                                        TextWrapping="Wrap" />
+                                                                </CheckBox>
+
+                                                                <TextBox
+                                                                    Text="{Binding Replacement}"
+                                                                    IsEnabled="{Binding Enabled}" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="5 · Mapear entradas e alvos"
+                    IsVisible="{Binding HasPreview}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <TextBlock
+                            Text="Escolha os campos de cada entrada e saída, na ordem dos elementos."
+                            Classes="label" />
+
+                        <ComboBox
+                            x:Name="TensorBindingSelector"
+                            ItemsSource="{Binding Bindings}"
+                            SelectedItem="{Binding SelectedBinding}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate
+                                    x:DataType="data:TensorDataBindingViewModel">
+                                    <TextBlock
+                                        Text="{Binding Name}"
+                                        TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <TextBlock
+                            Text="{Binding BindingShapeText}"
+                            Classes="label" />
+
+                        <ContentControl
+                            Content="{Binding SelectedBinding}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate
+                                    x:DataType="data:TensorDataBindingViewModel">
+                                    <StackPanel
+                                        IsVisible="{Binding IsTarget}"
+                                        Spacing="4">
+                                        <TextBlock
+                                            Text="Tipo de previsão"
+                                            Classes="label" />
+
+                                        <ComboBox
+                                            ItemsSource="{Binding PredictionKinds}"
+                                            SelectedItem="{Binding Prediction}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+
+                        <TextBlock
+                            Text="{Binding BindingSelectionSummary}"
+                            FontWeight="Bold"
+                            FontSize="11"
+                            TextWrapping="Wrap" />
+
+                        <ItemsControl
+                            ItemsSource="{Binding BindingFields}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate
+                                    x:DataType="data:FieldSelectionViewModel">
+                                    <Grid
+                                        ColumnDefinitions="*,Auto,Auto"
+                                        ColumnSpacing="5"
+                                        Margin="0,2">
+                                        <CheckBox
+                                            IsChecked="{Binding IsSelected}"
+                                            FontSize="11">
+                                            <TextBlock
+                                                Text="{Binding Name}"
+                                                TextWrapping="Wrap" />
+                                        </CheckBox>
+
+                                        <Button
+                                            Grid.Column="1"
+                                            Click="FieldUp"
+                                            ToolTip.Tip="Mover campo para cima"
+                                            AutomationProperties.Name="Mover campo para cima">
+                                            <controls:AppIcon
+                                                Kind="ArrowUp" />
+                                        </Button>
+
+                                        <Button
+                                            Grid.Column="2"
+                                            Click="FieldDown"
+                                            ToolTip.Tip="Mover campo para baixo"
+                                            AutomationProperties.Name="Mover campo para baixo">
+                                            <controls:AppIcon
+                                                Kind="ArrowDown" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button
+                            Content="Ajustar entrada para 1 × N"
+                            Command="{Binding SetInputShapeCommand}"
+                            IsEnabled="{Binding CanSetInputShape}" />
+
+                        <TextBlock
+                            Text="Altera somente o formato deste nó de entrada. As operações conectadas também precisam aceitar o novo formato."
+                            Classes="label" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="6 · Treino, validação e teste"
+                    IsVisible="{Binding HasPreview}"
+                    HorizontalAlignment="Stretch">
+                    <StackPanel
+                        Margin="0,4,0,10"
+                        Spacing="7">
+                        <TextBlock
+                            Text="O restante será usado no treino. A divisão é mantida durante o treinamento."
+                            Classes="label" />
+
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="8">
+                            <StackPanel
+                                Spacing="4">
+                                <TextBlock
+                                    Text="Validação (%)"
+                                    Classes="label" />
+
+                                <TextBox
+                                    Text="{Binding ValidationPercent}" />
+                            </StackPanel>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                Spacing="4">
+                                <TextBlock
+                                    Text="Teste (%)"
+                                    Classes="label" />
+
+                                <TextBox
+                                    Text="{Binding TestPercent}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock
+                            Text="Semente da divisão"
+                            Classes="label"
+                            ToolTip.Tip="A mesma semente reproduz a divisão com os mesmos dados e configurações." />
+
+                        <TextBox
+                            Text="{Binding SplitSeed}" />
+
+                        <CheckBox
+                            Content="Estratificar por categoria"
+                            IsChecked="{Binding Stratify}"
+                            FontSize="12" />
+
+                        <ComboBox
+                            ItemsSource="{Binding StratificationFields}"
+                            SelectedItem="{Binding StratificationField}"
+                            ItemTemplate="{StaticResource FieldChoice}"
+                            IsVisible="{Binding Stratify}" />
+
+                        <TextBlock
+                            Text="O teste é reservado para uma avaliação separada. Ele não participa do treinamento nem da validação por época."
+                            Classes="label" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander
+                    Classes="compact"
+                    Header="Registros descartados"
+                    IsVisible="{Binding HasIssues}"
+                    HorizontalAlignment="Stretch">
+                    <ListBox
+                        ItemsSource="{Binding Issues}"
+                        MaxHeight="240">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate
+                                x:DataType="io:DatasetIssue">
+                                <TextBlock
+                                    Text="{Binding Reason}"
+                                    TextWrapping="Wrap"
+                                    FontSize="11" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

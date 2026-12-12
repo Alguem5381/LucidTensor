@@ -1,0 +1,81 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:construction="using:LucidTensor.UI.Construction"
+    x:Class="LucidTensor.UI.Construction.NetworkNodeView"
+    x:DataType="construction:NetworkNodeViewModel"
+    Width="{Binding Width}"
+    Height="{Binding Height}"
+    Cursor="Hand">
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#A5D5D4" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+
+        <Style Selector="Border.card.selected">
+            <Setter Property="Background" Value="#EDF9FC" />
+            <Setter Property="BorderBrush" Value="#239BBF" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border
+        Classes="card"
+        Classes.selected="{Binding IsSelected}"
+        CornerRadius="10"
+        Padding="14,10">
+        <Grid
+            RowDefinitions="Auto,*,Auto"
+            RowSpacing="6">
+            <Grid
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="5">
+                <TextBlock
+                    Text="{Binding KindText}"
+                    FontSize="10"
+                    Foreground="#567080"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding KindText}" />
+
+                <Border
+                    Grid.Column="1"
+                    IsVisible="{Binding IsOutput}"
+                    Background="#D8F1E9"
+                    CornerRadius="4"
+                    Padding="4,0">
+                    <TextBlock
+                        Text="SAÍDA"
+                        FontSize="9"
+                        Foreground="#127C66" />
+                </Border>
+            </Grid>
+
+            <StackPanel
+                Grid.Row="1"
+                Spacing="3">
+                <TextBlock
+                    Text="{Binding Name}"
+                    FontSize="14"
+                    FontWeight="Bold"
+                    TextWrapping="Wrap"
+                    MaxLines="2"
+                    ToolTip.Tip="{Binding Name}" />
+
+                <TextBlock
+                    Text="{Binding Preview}"
+                    FontSize="11"
+                    Foreground="#567080"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding Preview}" />
+            </StackPanel>
+
+            <TextBlock
+                Grid.Row="2"
+                Text="{Binding ShapeText}"
+                FontSize="11"
+                Foreground="#239BBF" />
+        </Grid>
+    </Border>
+</UserControl>

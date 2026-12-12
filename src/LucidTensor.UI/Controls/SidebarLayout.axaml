@@ -1,0 +1,67 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    x:Class="LucidTensor.UI.Controls.SidebarLayout"
+    x:Name="Root">
+    <Grid
+        ClipToBounds="True">
+        <ContentControl
+            x:Name="MainSurface"
+            Content="{Binding MainContent, ElementName=Root}"
+            ClipToBounds="True"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
+
+        <Border
+            x:Name="PaneShell"
+            Background="White"
+            BorderBrush="#D8E8E6"
+            ClipToBounds="True"
+            RenderTransformOrigin="0%,0%">
+            <Border.RenderTransform>
+                <TranslateTransform>
+                    <TranslateTransform.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="X" Duration="{x:Static controls:SidebarLayout.SlideDuration}" />
+                        </Transitions>
+                    </TranslateTransform.Transitions>
+                </TranslateTransform>
+            </Border.RenderTransform>
+
+            <Grid
+                RowDefinitions="52,*">
+                <TextBlock
+                    x:Name="PaneHeading"
+                    Text="{Binding PaneTitle, ElementName=Root}"
+                    FontSize="13"
+                    FontWeight="Bold"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis" />
+
+                <ContentControl
+                    x:Name="PaneBody"
+                    Grid.Row="1"
+                    Content="{Binding PaneContent, ElementName=Root}"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch" />
+            </Grid>
+        </Border>
+
+        <Button
+            x:Name="PaneToggle"
+            Width="36"
+            Height="36"
+            Padding="9"
+            CornerRadius="6"
+            Margin="12"
+            VerticalAlignment="Top"
+            Background="White"
+            Click="TogglePane">
+            <controls:AppIcon
+                Kind="Menu"
+                Width="17"
+                Height="17" />
+        </Button>
+    </Grid>
+</UserControl>

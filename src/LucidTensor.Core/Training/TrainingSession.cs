@@ -22,6 +22,42 @@ public sealed class TrainingSession
     /// <remarks>Must return a finite rank-zero tensor connected to the prediction for differentiation.</remarks>
     public Func<Tensor, Tensor, Tensor> Loss { get; set; }
 
+    /// <summary>Per-output losses. Outputs absent from this map use <see cref="Loss"/>.</summary>
+    public IReadOnlyDictionary<Guid, LossOptions> OutputLosses { get; private set; } =
+        new ReadOnlyDictionary<Guid, LossOptions>(new Dictionary<Guid, LossOptions>());
+
+    /// <summary>Replaces output-specific losses after validating output identifiers and option values.</summary>
+    /// <remarks>Configuration is copied. Existing captures and parameters remain unchanged.</remarks>
+    public void SetOutputLosses(IReadOnlyDictionary<Guid, LossOptions> losses)
+    {
+        ArgumentNullException.ThrowIfNull(losses);
+        var copied = new Dictionary<Guid, LossOptions>();
+
+        foreach (var (id, options) in losses)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+
+            if (!Network.Outputs.Any(output => output.Id == id))
+                throw new ArgumentException("Loss configuration must identify a network output.", nameof(losses));
+
+            if (!Enum.IsDefined(options.Kind) || !float.IsFinite(options.Delta) || options.Delta <= 0)
+                throw new ArgumentException("Loss options must be valid and Huber delta must be positive.", nameof(losses));
+
+            if (options.Kind == LossKind.CrossEntropyWithLogits)
+            {
+                var shape = Network.GetShape(id);
+                var axis = Tensor.NormalizeAxis(shape, options.Axis);
+
+                if (shape[axis] < 2)
+                    throw new ArgumentException("Multiclass loss requires at least two classes.", nameof(losses));
+            }
+
+            copied.Add(id, options);
+        }
+
+        OutputLosses = new ReadOnlyDictionary<Guid, LossOptions>(copied);
+    }
+
     /// <summary>The completed training steps in execution order, including steps taken without snapshots.</summary>
     public IReadOnlyList<TrainingStep> History => _history.AsReadOnly();
 
@@ -33,7 +69,9 @@ public sealed class TrainingSession
     /// <param name="network">The network to train or evaluate.</param>
     /// <param name="optimizer">The optimizer used to update its parameters.</param>
     /// <param name="loss">The prediction-and-target loss function, or null to use mean squared error.</param>
-    public TrainingSession(Network network, IOptimizer optimizer,
+    public TrainingSession(
+        Network network,
+        IOptimizer optimizer,
         Func<Tensor, Tensor, Tensor>? loss = null)
     {
         ArgumentNullException.ThrowIfNull(network);
@@ -51,13 +89,56 @@ public sealed class TrainingSession
     public Tensor Predict(Tensor input)
     {
         using var noGrad = Autograd.NoGrad();
+
         return Network.Forward(input).Detach();
+    }
+
+    /// <summary>Evaluates all outputs from node-bound inputs and returns independent output tensors.</summary>
+    public IReadOnlyDictionary<Guid, Tensor> Predict(IReadOnlyDictionary<Guid, Tensor> inputs)
+    {
+        using var noGrad = Autograd.NoGrad();
+
+        return new ReadOnlyDictionary<Guid, Tensor>(Network.Forward(inputs)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Detach()));
+    }
+
+    /// <summary>Computes output values and losses without gradients, parameter updates, snapshots, or history changes.</summary>
+    public PredictionEvaluation Evaluate(TrainingExample example)
+    {
+        ArgumentNullException.ThrowIfNull(example);
+        using var noGrad = Autograd.NoGrad();
+        var targets = example.BindTargets(Network);
+        Network.ValidateBindings(targets, Network.Outputs, "Target");
+        var predictions = Predict(example.BindInputs(Network));
+        var losses = new Dictionary<Guid, float>();
+
+        foreach (var output in Network.Outputs)
+            losses[output.Id] = ComputeLoss(output.Id, predictions[output.Id], targets[output.Id]).Item();
+
+        var result = new PredictionEvaluation(predictions, new ReadOnlyDictionary<Guid, float>(losses));
+
+        if (!float.IsFinite(result.TotalLoss))
+            throw new InvalidOperationException("Total evaluation loss must be finite.");
+
+        return result;
+    }
+
+    private Tensor ComputeLoss(Guid outputId, Tensor prediction, Tensor target)
+    {
+        var loss = OutputLosses.TryGetValue(outputId, out var configured)
+            ? configured.Evaluate(prediction, target)
+            : Loss(prediction, target);
+
+        if (loss.Rank != 0 || !float.IsFinite(loss.Item()))
+            throw new InvalidOperationException("Loss must return a finite scalar for every output.");
+
+        return loss;
     }
 
     /// <summary>Runs a forward pass, computes gradients, updates parameters, and records the resulting training step.</summary>
     /// <param name="example">An input and target matching the network's input and output shapes.</param>
     /// <param name="captureSnapshot">Whether to capture the forward and backward calculations and parameter updates.</param>
-    /// <remarks>Clears parameter gradients before the step. The supplied input and target tensors are not modified.</remarks>
+    /// <remarks>For multiple outputs, sums the loss computed for each output. Clears parameter gradients before the step. The supplied input and target tensors are not modified.</remarks>
     /// <exception cref="InvalidOperationException">Autograd recording is disabled, the network has no parameters, or the loss is not a finite rank-zero tensor.</exception>
     public TrainingStep TrainStep(TrainingExample example, bool captureSnapshot = false)
         => TrainStep(example, captureSnapshot, null);
@@ -65,12 +146,16 @@ public sealed class TrainingSession
     /// <summary>Runs one training step per supplied example or batch, assigning the same epoch number to those steps.</summary>
     /// <param name="examples">A nonempty sequence of inputs and targets matching the network's fixed shapes.</param>
     /// <param name="captureSnapshots">Whether to capture each step in this epoch.</param>
+    /// <param name="cancellationToken">Stops before the next step; completed parameter updates and history are preserved.</param>
     /// <returns>The completed steps for this epoch in execution order.</returns>
     /// <remarks>Each item causes a parameter update. A batch must be represented by tensors whose shapes the network accepts.</remarks>
-    public IReadOnlyList<TrainingStep> TrainEpoch(IEnumerable<TrainingExample> examples,
-        bool captureSnapshots = false)
+    public IReadOnlyList<TrainingStep> TrainEpoch(
+        IEnumerable<TrainingExample> examples,
+        bool captureSnapshots = false,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(examples);
+        cancellationToken.ThrowIfCancellationRequested();
         using var iterator = examples.GetEnumerator();
 
         if (!iterator.MoveNext())
@@ -81,6 +166,7 @@ public sealed class TrainingSession
 
         do
         {
+            cancellationToken.ThrowIfCancellationRequested();
             steps.Add(TrainStep(iterator.Current, captureSnapshots, epoch));
         } while (iterator.MoveNext());
 
@@ -101,10 +187,10 @@ public sealed class TrainingSession
         if (!Autograd.IsRecording)
             throw new InvalidOperationException("Training requires autograd recording.");
 
-        if (!example.Target.HasShape(Network.OutputShape))
-            throw new ArgumentException("Target shape does not match the network output.",
-                nameof(example));
-
+        var suppliedInputs = example.BindInputs(Network);
+        var targets = example.BindTargets(Network);
+        Network.ValidateBindings(suppliedInputs, Network.Inputs, "Input");
+        Network.ValidateBindings(targets, Network.Outputs, "Target");
         var parameters = Network.Parameters();
 
         if (parameters.Count == 0)
@@ -113,16 +199,21 @@ public sealed class TrainingSession
         foreach (var parameter in parameters)
             parameter.ZeroGrad();
 
-        // A entrada da chamada fica intacta. Seu gradiente também será visível na foto.
-        var input = example.Input.Detach().RequireGradient();
+        var inputs = suppliedInputs.ToDictionary(pair => pair.Key, pair => pair.Value.Detach().RequireGradient());
         using var capture = captureSnapshot ? new SnapshotBuilder() : null;
         var sources = captureSnapshot ? new Dictionary<Tensor, Guid>() : null;
-        var prediction = Network.Execute(input,
-            sources);
-        var error = Loss(prediction,
-            example.Target.Detach());
+        var predictions = Network.Execute(inputs, sources);
+        Tensor? error = null;
 
-        if (error.Rank != 0 || !float.IsFinite(error.Item()))
+        foreach (var output in Network.Outputs)
+        {
+            var target = targets[output.Id].Detach();
+            SnapshotBuilder.SetTarget(target, output.Id);
+            var component = ComputeLoss(output.Id, predictions[output.Id], target);
+            error = error is null ? component : error + component;
+        }
+
+        if (error is null || error.Rank != 0 || !float.IsFinite(error.Item()))
             throw new InvalidOperationException("Loss must return a finite scalar.");
 
         var value = error.Item();
@@ -141,11 +232,21 @@ public sealed class TrainingSession
                 .ToDictionary(tensor => tensor.SourceNodeId!.Value)
             : null;
 
-        Optimizer.Step(parameters);
+        var optimizerName = captureSnapshot ? Optimizer.Name : "";
+        var learningRate = captureSnapshot ? Optimizer.LearningRate : 0;
+        IReadOnlyList<OptimizerStepDetails?> optimizerDetails = [];
+
+        if (captureSnapshot)
+            optimizerDetails = Optimizer.StepWithSnapshot(parameters);
+        else
+            Optimizer.Step(parameters);
+
         TrainingSnapshot? snapshot = null;
 
         if (photo is not null)
         {
+            var parameterIndices = parameters.Select((parameter, index) => (parameter, index))
+                .ToDictionary(pair => pair.parameter, pair => pair.index);
             var updates = Network.Nodes
                 .Where(node => node.Kind == NetworkNodeKind.Parameter)
                 .Select(node =>
@@ -155,7 +256,8 @@ public sealed class TrainingSession
                         before[node.Id].Grad!,
                         Network.GetParameter(node.Id)
                             .Detach()
-                            .Snapshot()
+                            .Snapshot(),
+                        optimizerDetails.ElementAtOrDefault(parameterIndices[Network.GetParameter(node.Id)])
                     )
                 )
                 .ToArray();
@@ -163,7 +265,9 @@ public sealed class TrainingSession
             snapshot = new TrainingSnapshot(
                 Network,
                 photo,
-                updates
+                updates,
+                optimizerName,
+                learningRate
             );
         }
 
