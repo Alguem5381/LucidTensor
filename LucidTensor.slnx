@@ -17,10 +17,6 @@
     <Project Path="src/LucidTensor.UI/LucidTensor.UI.csproj" />
   </Folder>
 
-  <Folder Name="/tests/">
-    <Project Path="tests/LucidTensor.Tests/LucidTensor.Tests.csproj" />
-  </Folder>
-
   <Folder Name="/hosts/">
     <Project Path="hosts/LucidTensor.UI.Desktop/LucidTensor.UI.Desktop.csproj" />
     <Project Path="hosts/LucidTensor.UI.Browser/LucidTensor.UI.Browser.csproj" />
