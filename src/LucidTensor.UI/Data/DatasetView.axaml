@@ -47,6 +47,17 @@
                 Margin="12,0"
                 Spacing="6"
                 IsEnabled="{Binding CanEdit}">
+                <Button
+                    x:Name="LoadIris"
+                    Content="Abrir exemplo Iris"
+                    Command="{Binding OpenIrisExampleCommand}"
+                    HorizontalAlignment="Stretch" />
+
+                <TextBlock
+                    Text="Prepara os dados, a rede e o treinamento. Substitui a configuração atual."
+                    Classes="label"
+                    Margin="0,0,0,8" />
+
                 <Expander
                     Classes="compact"
                     Header="1 · Fonte dos dados"
@@ -73,12 +84,6 @@
                         <Button
                             Content="Carregar URL"
                             Command="{Binding LoadUrlCommand}"
-                            HorizontalAlignment="Stretch" />
-
-                        <Button
-                            x:Name="LoadIris"
-                            Content="Carregar Iris"
-                            Command="{Binding IrisExampleCommand}"
                             HorizontalAlignment="Stretch" />
 
                         <TextBlock

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using LucidTensor.UI.Validators;
@@ -38,6 +40,15 @@ public partial class OptimizerSettingsViewModel : ObservableObject
         HasMoments ? ReadFactor(Beta1, "Beta 1") : .9f,
         HasMoments ? ReadFactor(Beta2, "Beta 2") : .999f,
         HasMoments ? ReadPositive(Epsilon, "Epsilon") : 1e-8f);
+
+    public void Apply(OptimizerConfiguration configuration)
+    {
+        Selected = Choices.First(choice => choice.Algorithm == configuration.Algorithm);
+        Momentum = configuration.Momentum.ToString(CultureInfo.InvariantCulture);
+        Beta1 = configuration.Beta1.ToString(CultureInfo.InvariantCulture);
+        Beta2 = configuration.Beta2.ToString(CultureInfo.InvariantCulture);
+        Epsilon = configuration.Epsilon.ToString(CultureInfo.InvariantCulture);
+    }
 
     private static float ReadFactor(string text, string name)
     {

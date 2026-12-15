@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -34,6 +36,7 @@ public partial class MainViewModel : ObservableObject
         Training = new TrainingViewModel(workspace);
         Playback = new TrainingPlaybackViewModel(workspace);
         Construction = new NetworkConstructionViewModel(workspace);
+        Construction.Data.ExampleOpened += (_, epochs) => Training.Epochs = epochs.ToString(CultureInfo.InvariantCulture);
         CurrentPage = Training;
     }
 

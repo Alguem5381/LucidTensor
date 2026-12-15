@@ -11,6 +11,7 @@ using LucidTensor.Core;
 using LucidTensor.IO.Datasets;
 using LucidTensor.IO.Sources;
 using LucidTensor.UI.Models;
+using LucidTensor.UI.Examples;
 using LucidTensor.UI.Training;
 using LucidTensor.UI.Construction;
 
@@ -35,6 +36,7 @@ public partial class DatasetViewModel : ObservableObject
     public IReadOnlyList<DatasetIssue> Issues { get; private set; } = [];
     public bool HasIssues => Issues.Count > 0;
     public NetworkWorkspace Workspace { get; }
+    public event EventHandler<int>? ExampleOpened;
     public IReadOnlyList<string> Formats { get; } = ["CSV", "JSON"];
     public IReadOnlyList<string> DecimalSeparators { get; } = [".", ","];
     public IReadOnlyList<CsvSeparator> Separators { get; } = [new("Vírgula", ','), new("Ponto e vírgula", ';'), new("Tabulação", '\t')];
@@ -141,6 +143,7 @@ public partial class DatasetViewModel : ObservableObject
             OnPropertyChanged(property);
 
         LoadUrlCommand.NotifyCanExecuteChanged();
+        OpenIrisExampleCommand.NotifyCanExecuteChanged();
         CreateStarterNetworkCommand.NotifyCanExecuteChanged();
     }
 
@@ -150,6 +153,7 @@ public partial class DatasetViewModel : ObservableObject
             SyncBindings();
 
         OnPropertyChanged(nameof(CanEdit));
+        OpenIrisExampleCommand.NotifyCanExecuteChanged();
         CreateStarterNetworkCommand.NotifyCanExecuteChanged();
     }
 
@@ -181,14 +185,66 @@ public partial class DatasetViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task IrisExample()
+    private async Task OpenIrisExample()
     {
-        Url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv";
-        SelectedFormat = "CSV";
-        HasHeader = true;
-        SelectedSeparator = Separators[0];
-        DecimalSeparator = ".";
-        await LoadUrl();
+        if (!CanEdit)
+            return;
+
+        await RunAsync(async token =>
+        {
+            var (table, example) = await Task.Run(async () =>
+            {
+                var source = new HttpDataSource(new Uri(IrisExample.DataUrl));
+                var table = await DatasetReader.ReadAsync(source, new CsvDatasetFormat(), cancellationToken: token);
+
+                return (table, new IrisExample(table, token));
+            }, token);
+            token.ThrowIfCancellationRequested();
+
+            if (Workspace.IsTraining || Workspace.IsEvaluating)
+                throw new InvalidOperationException("Stop training before opening an example.");
+
+            Url = IrisExample.DataUrl;
+            SelectedFormat = "CSV";
+            HasHeader = true;
+            SelectedSeparator = Separators[0];
+            DecimalSeparator = ".";
+            RecordsPointer = "";
+            SkipMissingRows = SkipInvalidRows = false;
+            PresentTable(table, IrisExample.DataUrl);
+            Name = example.Dataset.Name;
+            var split = example.Dataset.SplitOptions;
+            ValidationPercent = (split.ValidationFraction * 100).ToString(CultureInfo.InvariantCulture);
+            TestPercent = (split.TestFraction * 100).ToString(CultureInfo.InvariantCulture);
+            SplitSeed = split.Seed.ToString(CultureInfo.InvariantCulture);
+            StratificationField = Fields.First(field => field.Field.Key == split.StratifyFieldKey);
+            Stratify = true;
+            Workspace.OptimizerSettings.Apply(IrisExample.Optimizer);
+            Workspace.ReplaceDraft(example.Graph);
+
+            foreach (var binding in Bindings)
+            {
+                var mapping = (binding.IsTarget ? example.Targets : example.Inputs)
+                    .First(mapping => mapping.NodeId == binding.NodeId);
+
+                foreach (var field in binding.Fields)
+                    field.IsSelected = mapping.Fields.Contains(field.Settings.Field.Key);
+
+                for (var index = 0; index < mapping.Fields.Count; index++)
+                {
+                    var field = binding.Fields.First(field => field.Settings.Field.Key == mapping.Fields[index]);
+                    binding.Fields.Move(binding.Fields.IndexOf(field), index);
+                }
+
+                if (binding.IsTarget)
+                    binding.SelectedLoss = TrainingChoices.Losses.First(choice => choice.Kind == example.Losses[binding.NodeId].Kind);
+            }
+
+            Workspace.ApplyNetworkAndData(example.Network, example.Dataset, IrisExample.LearningRate, example.Losses);
+            SetIssues(example.Dataset.Issues);
+            ExampleOpened?.Invoke(this, IrisExample.Epochs);
+            Message = $"Exemplo Iris pronto · {example.Dataset.Training.Count} treino · {example.Dataset.Validation.Count} validação · {example.Dataset.Test.Count} teste. Abra Treinamento e clique em Treinar.";
+        }, TimeSpan.FromSeconds(45));
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -216,44 +272,49 @@ public partial class DatasetViewModel : ObservableObject
         {
             var table = await Task.Run(() => DatasetReader.ReadAsync(source, format, options, token), token);
             token.ThrowIfCancellationRequested();
-            _table = table;
-            SourceLabel = source.Name;
-            OnPropertyChanged(nameof(SourceLabel));
-            SetIssues(table.Issues);
-
-            foreach (var field in Fields)
-                field.PropertyChanged -= OnFieldChanged;
-
-            Fields.Clear();
-            foreach (var (field, index) in table.Fields.Select((field, index) => (field, index)))
-            {
-                var settings = new FieldSettingsViewModel(field, index, table, DecimalSeparator == "," ? ',' : '.');
-                settings.PropertyChanged += OnFieldChanged;
-                Fields.Add(settings);
-            }
-            StarterFeatures.Clear();
-            StarterTarget = Fields.LastOrDefault(field => field.IsCategorical) ?? Fields.LastOrDefault();
-            StratificationField = StarterTarget?.IsCategorical == true ? StarterTarget : null;
-            Stratify = StratificationField is not null;
-            OnPropertyChanged(nameof(StratificationFields));
-
-            foreach (var settings in Fields)
-                StarterFeatures.Add(new FieldSelectionViewModel(settings)
-                {
-                    IsAvailable = settings != StarterTarget,
-                    IsSelected = settings != StarterTarget && !settings.IsCategorical
-                });
-
-            Name = Uri.TryCreate(source.Name, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-                ? Path.GetFileName(uri.LocalPath) : source.Name;
-            _previewIndex = 0;
-            SyncBindings(reset: true);
-            SelectedField = StarterTarget ?? Fields.FirstOrDefault();
-            ShowPreview();
-            OnPropertyChanged(nameof(HasPreview));
+            PresentTable(table, source.Name);
             Message = $"{table.Rows.Count} registros lidos. Configure os campos de cada tensor e o tratamento dos valores. " +
                       (table.Issues.Count > 0 ? $"{table.Issues.Count} registros inválidos foram descartados durante a leitura." : "");
         }, source is HttpDataSource ? TimeSpan.FromSeconds(45) : null);
+    }
+
+    private void PresentTable(DatasetTable table, string sourceName)
+    {
+        _table = table;
+        SourceLabel = sourceName;
+        OnPropertyChanged(nameof(SourceLabel));
+        SetIssues(table.Issues);
+
+        foreach (var field in Fields)
+            field.PropertyChanged -= OnFieldChanged;
+
+        Fields.Clear();
+        foreach (var (field, index) in table.Fields.Select((field, index) => (field, index)))
+        {
+            var settings = new FieldSettingsViewModel(field, index, table, DecimalSeparator == "," ? ',' : '.');
+            settings.PropertyChanged += OnFieldChanged;
+            Fields.Add(settings);
+        }
+        StarterFeatures.Clear();
+        StarterTarget = Fields.LastOrDefault(field => field.IsCategorical) ?? Fields.LastOrDefault();
+        StratificationField = StarterTarget?.IsCategorical == true ? StarterTarget : null;
+        Stratify = StratificationField is not null;
+        OnPropertyChanged(nameof(StratificationFields));
+
+        foreach (var settings in Fields)
+            StarterFeatures.Add(new FieldSelectionViewModel(settings)
+            {
+                IsAvailable = settings != StarterTarget,
+                IsSelected = settings != StarterTarget && !settings.IsCategorical
+            });
+
+        Name = Uri.TryCreate(sourceName, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            ? Path.GetFileName(uri.LocalPath) : sourceName;
+        _previewIndex = 0;
+        SyncBindings(reset: true);
+        SelectedField = StarterTarget ?? Fields.FirstOrDefault();
+        ShowPreview();
+        OnPropertyChanged(nameof(HasPreview));
     }
 
     public async Task ApplyAsync(float learningRate)
