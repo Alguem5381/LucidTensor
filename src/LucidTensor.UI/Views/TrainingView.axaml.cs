@@ -48,6 +48,25 @@ public partial class TrainingView : UserControl
             ObserveModel(null);
         };
         _redrawTimer.Tick += (_, _) => RefreshPlots();
+        SizeChanged += (_, _) => AdaptToWidth();
+    }
+
+    private void AdaptToWidth()
+    {
+        var compact = Bounds.Width < 640;
+        Grid.SetRow(TrainingActions, compact ? 1 : 0);
+        Grid.SetColumn(TrainingActions, compact ? 0 : 1);
+        Grid.SetColumnSpan(TrainingActions, compact ? 2 : 1);
+
+        MetricSelectors.ColumnDefinitions = new ColumnDefinitions(compact ? "Auto,*" : "Auto,*,Auto,*");
+        MetricSelectors.RowSpacing = compact ? 6 : 0;
+        Grid.SetRow(MetricLabel, compact ? 1 : 0);
+        Grid.SetColumn(MetricLabel, compact ? 0 : 2);
+        Grid.SetRow(MetricSelector, compact ? 1 : 0);
+        Grid.SetColumn(MetricSelector, compact ? 1 : 3);
+        EvaluationOutputSelector.MinWidth = compact ? 0 : 150;
+        EvaluationOutputSelector.HorizontalAlignment = compact
+            ? Avalonia.Layout.HorizontalAlignment.Stretch : Avalonia.Layout.HorizontalAlignment.Left;
     }
 
     private static ScottPlot.Plottables.Scatter AddSeries(Plot plot, List<Coordinates> coordinates, string name, string color, bool lines)

@@ -286,106 +286,110 @@
             Background="#EDFFFFFF"
             PointerPressed="OverlayPointerPressed"
             PointerWheelChanged="OverlayWheelChanged">
-            <StackPanel
-                Spacing="6">
-                <Button
-                    x:Name="PreviousOperation"
-                    Command="{Binding PreviousOperationCommand}"
-                    ToolTip.Tip="Operação anterior"
-                    AutomationProperties.Name="Operação anterior">
-                    <controls:AppIcon
-                        Kind="{Binding PreviousOperationIcon}" />
-                </Button>
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel
+                    Spacing="6">
+                    <Button
+                        x:Name="PreviousOperation"
+                        Command="{Binding PreviousOperationCommand}"
+                        ToolTip.Tip="Operação anterior"
+                        AutomationProperties.Name="Operação anterior">
+                        <controls:AppIcon
+                            Kind="{Binding PreviousOperationIcon}" />
+                    </Button>
 
-                <Button
-                    x:Name="NextOperation"
-                    Command="{Binding NextOperationCommand}"
-                    ToolTip.Tip="Próxima operação"
-                    AutomationProperties.Name="Próxima operação">
-                    <controls:AppIcon
-                        Kind="{Binding NextOperationIcon}" />
-                </Button>
+                    <Button
+                        x:Name="NextOperation"
+                        Command="{Binding NextOperationCommand}"
+                        ToolTip.Tip="Próxima operação"
+                        AutomationProperties.Name="Próxima operação">
+                        <controls:AppIcon
+                            Kind="{Binding NextOperationIcon}" />
+                    </Button>
 
-                <Border
-                    Height="1"
-                    Background="#D9E8E5"
-                    Margin="0,3" />
+                    <Border
+                        Height="1"
+                        Background="#D9E8E5"
+                        Margin="0,3" />
 
-                <Button
-                    x:Name="PreviousContext"
-                    Command="{Binding PreviousContextCommand}"
-                    ToolTip.Tip="Contexto anterior"
-                    AutomationProperties.Name="Contexto anterior">
-                    <controls:AppIcon
-                        Kind="PreviousContext" />
-                </Button>
+                    <Button
+                        x:Name="PreviousContext"
+                        Command="{Binding PreviousContextCommand}"
+                        ToolTip.Tip="Contexto anterior"
+                        AutomationProperties.Name="Contexto anterior">
+                        <controls:AppIcon
+                            Kind="PreviousContext" />
+                    </Button>
 
-                <Button
-                    x:Name="NextContext"
-                    Command="{Binding NextContextCommand}"
-                    ToolTip.Tip="Próximo contexto"
-                    AutomationProperties.Name="Próximo contexto">
-                    <controls:AppIcon
-                        Kind="NextContext" />
-                </Button>
+                    <Button
+                        x:Name="NextContext"
+                        Command="{Binding NextContextCommand}"
+                        ToolTip.Tip="Próximo contexto"
+                        AutomationProperties.Name="Próximo contexto">
+                        <controls:AppIcon
+                            Kind="NextContext" />
+                    </Button>
 
-                <Border
-                    Height="1"
-                    Background="#D9E8E5"
-                    Margin="0,3" />
+                    <Border
+                        Height="1"
+                        Background="#D9E8E5"
+                        Margin="0,3" />
 
-                <Button
-                    x:Name="PlayPlayback"
-                    Command="{Binding TogglePlaybackCommand}"
-                    ToolTip.Tip="{Binding PlayLabel}"
-                    AutomationProperties.Name="{Binding PlayLabel}">
-                    <controls:AppIcon
-                        Kind="{Binding PlayIcon}" />
-                </Button>
+                    <Button
+                        x:Name="PlayPlayback"
+                        Command="{Binding TogglePlaybackCommand}"
+                        ToolTip.Tip="{Binding PlayLabel}"
+                        AutomationProperties.Name="{Binding PlayLabel}">
+                        <controls:AppIcon
+                            Kind="{Binding PlayIcon}" />
+                    </Button>
 
-                <controls:ZoomControl
-                    x:Name="PlaybackZoom" />
+                    <controls:ZoomControl
+                        x:Name="PlaybackZoom" />
 
-                <Button
-                    x:Name="PlaybackSpeed"
-                    ToolTip.Tip="Ritmo da reprodução"
-                    AutomationProperties.Name="Ritmo da reprodução">
-                    <controls:AppIcon
-                        Kind="Clock" />
+                    <Button
+                        x:Name="PlaybackSpeed"
+                        ToolTip.Tip="Ritmo da reprodução"
+                        AutomationProperties.Name="Ritmo da reprodução">
+                        <controls:AppIcon
+                            Kind="Clock" />
 
-                    <Button.Flyout>
-                        <Flyout
-                            Placement="Left">
-                            <StackPanel
-                                Width="200"
-                                Spacing="8">
-                                <TextBlock
-                                    Text="Intervalo entre cálculos"
-                                    FontSize="12" />
+                        <Button.Flyout>
+                            <Flyout
+                                Placement="Left">
+                                <StackPanel
+                                    Width="200"
+                                    Spacing="8">
+                                    <TextBlock
+                                        Text="Intervalo entre cálculos"
+                                        FontSize="12" />
 
-                                <Slider
-                                    Minimum="0.5"
-                                    Maximum="5"
-                                    Value="{Binding FrameDelaySeconds}" />
+                                    <Slider
+                                        Minimum="0.5"
+                                        Maximum="5"
+                                        Value="{Binding FrameDelaySeconds}" />
 
-                                <TextBlock
-                                    Text="{Binding FrameDelaySeconds, StringFormat={}{0:F1} s}"
-                                    FontSize="11"
-                                    HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
+                                    <TextBlock
+                                        Text="{Binding FrameDelaySeconds, StringFormat={}{0:F1} s}"
+                                        FontSize="11"
+                                        HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
-                <Button
-                    x:Name="ContinueTraining"
-                    Command="{Binding ContinueTrainingCommand}"
-                    ToolTip.Tip="{Binding ContinueLabel}"
-                    AutomationProperties.Name="{Binding ContinueLabel}">
-                    <controls:AppIcon
-                        Kind="Restart" />
-                </Button>
-            </StackPanel>
+                    <Button
+                        x:Name="ContinueTraining"
+                        Command="{Binding ContinueTrainingCommand}"
+                        ToolTip.Tip="{Binding ContinueLabel}"
+                        AutomationProperties.Name="{Binding ContinueLabel}">
+                        <controls:AppIcon
+                            Kind="Restart" />
+                    </Button>
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <Button

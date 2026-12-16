@@ -16,7 +16,7 @@ public partial class NetworkConstructionView : UserControl
     private void NodePressed(object? sender, PointerPressedEventArgs args)
     {
         if (sender is not NetworkNodeView { DataContext: NetworkNodeViewModel node } control ||
-            !args.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+            args.Pointer.Type != PointerType.Touch && !args.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
             return;
 
         if (DataContext is NetworkConstructionViewModel model)
@@ -45,7 +45,8 @@ public partial class NetworkConstructionView : UserControl
 
     private void PanStarted(object? sender, PointerPressedEventArgs args)
     {
-        if (!args.GetCurrentPoint(CanvasScroll).Properties.IsLeftButtonPressed || _draggedNode is not null)
+        if (_draggedNode is not null || args.Pointer.Type != PointerType.Touch &&
+            !args.GetCurrentPoint(CanvasScroll).Properties.IsLeftButtonPressed)
             return;
 
         _panOrigin = args.GetPosition(CanvasScroll);

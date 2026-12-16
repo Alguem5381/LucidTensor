@@ -87,7 +87,9 @@ public partial class TrainingPlaybackView : UserControl
 
     private void OnStateChanged(object? sender, EventArgs args) => PositionOverlay();
 
+    private bool IsCompact => Viewport.Bounds.Width < 640;
     private double OverlayWidth => Math.Clamp(Viewport.Bounds.Width * .32, 270, 350);
+    private double CompactOverlayHeight => Math.Clamp(Viewport.Bounds.Height * .38, 180, 300);
     private double ToolbarSpace => PlaybackToolbar.Bounds.Width + 24;
     private double ContentTop => PhaseBadge.Bounds.Bottom + 12;
 
@@ -111,14 +113,22 @@ public partial class TrainingPlaybackView : UserControl
         var insets = SidebarLayout.GetOverlayInsets(this);
         var explaining = _model.ShowOverlay && _model.ActiveStep is not null;
         var contentWidth = Viewport.Bounds.Width - insets.Left - insets.Right - ToolbarSpace - 24
-            - (explaining ? OverlayWidth + 16 : 0);
+            - (explaining && !IsCompact ? OverlayWidth + 16 : 0);
 
         GoalPanel.Width = Math.Max(240, contentWidth);
-        GoalPanel.Margin = new Thickness(insets.Left + 12, 12, insets.Right + 72, 12);
+        var explanationHeight = explaining && IsCompact ? CompactOverlayHeight + 12 : 0;
+        GoalPanel.Margin = new Thickness(insets.Left + 12, 12, insets.Right + 72, explanationHeight + 12);
 
-        var contentBottom = Viewport.Bounds.Height - 12 - (_model.ShowGoalOverlay ? GoalPanel.Height + 12 : 0);
+        var contentBottom = Viewport.Bounds.Height - 12 - explanationHeight - (_model.ShowGoalOverlay ? GoalPanel.Height + 12 : 0);
         var available = new Rect(insets.Left + 12, ContentTop, Math.Max(1, contentWidth), Math.Max(1, contentBottom - ContentTop));
         var zoom = Math.Clamp(Math.Min(available.Width / bounds.Width, available.Height / bounds.Height), .15, 1);
+
+        // On a narrow screen, preserve readable values and let the user pan to the other operands.
+        if (IsCompact && zoom < .75 && _model.ActiveOperation is { } active)
+        {
+            bounds = new Rect(active.Output.X, active.Output.Y, active.Output.Width, active.Output.Height).Inflate(24);
+            zoom = Math.Clamp(Math.Min(available.Width / bounds.Width, available.Height / bounds.Height), .65, 1);
+        }
 
         SetCameraTransitions(true);
 
@@ -148,24 +158,28 @@ public partial class TrainingPlaybackView : UserControl
             anchorBounds.Width * _scale.ScaleX,
             anchorBounds.Height * _scale.ScaleY);
 
-        visible &= projected.Intersects(new Rect(Viewport.Bounds.Size));
+        visible &= IsCompact || projected.Intersects(new Rect(Viewport.Bounds.Size));
         SetOverlayVisibility(visible);
+        OverlayLeader.IsVisible = visible && !IsCompact;
 
         if (!visible)
             return;
 
         // The explanation is an unscaled viewport layer, anchored to the focused result.
         var insets = SidebarLayout.GetOverlayInsets(this);
-        FocusOverlay.Width = Math.Max(1, Math.Min(OverlayWidth,
-            Viewport.Bounds.Width - insets.Left - insets.Right - ToolbarSpace - 24));
-        FocusOverlay.MaxHeight = Math.Max(1, Viewport.Bounds.Height - ContentTop - 12);
+        var availableWidth = Viewport.Bounds.Width - insets.Left - insets.Right - 24;
+        FocusOverlay.Width = Math.Max(1, IsCompact ? availableWidth : Math.Min(OverlayWidth, availableWidth - ToolbarSpace));
+        FocusOverlay.Height = IsCompact ? CompactOverlayHeight : double.NaN;
+        FocusOverlay.MaxHeight = Math.Max(1, IsCompact ? CompactOverlayHeight : Viewport.Bounds.Height - ContentTop - 12);
 
         var height = Math.Min(FocusOverlay.Bounds.Height > 0 ? FocusOverlay.Bounds.Height : 200,
             FocusOverlay.MaxHeight);
 
-        var x = Viewport.Bounds.Width - insets.Right - ToolbarSpace - FocusOverlay.Width - 12;
-        var y = Math.Clamp(anchor.Y - height / 2, ContentTop,
-            Math.Max(ContentTop, Viewport.Bounds.Height - height - 12));
+        var x = IsCompact ? insets.Left + 12
+            : Viewport.Bounds.Width - insets.Right - ToolbarSpace - FocusOverlay.Width - 12;
+        var y = IsCompact ? Viewport.Bounds.Height - height - 12
+            : Math.Clamp(anchor.Y - height / 2, ContentTop,
+                Math.Max(ContentTop, Viewport.Bounds.Height - height - 12));
 
         Canvas.SetLeft(FocusOverlay, x);
         Canvas.SetTop(FocusOverlay, y);
@@ -256,7 +270,8 @@ public partial class TrainingPlaybackView : UserControl
     {
         var point = args.GetCurrentPoint(Viewport);
 
-        if (point.Properties is { IsLeftButtonPressed: false, IsMiddleButtonPressed: false })
+        if (args.Pointer.Type != PointerType.Touch &&
+            point.Properties is { IsLeftButtonPressed: false, IsMiddleButtonPressed: false })
             return;
 
         SetCameraTransitions(false);
