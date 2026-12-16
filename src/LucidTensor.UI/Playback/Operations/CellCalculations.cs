@@ -122,6 +122,21 @@ internal static class CellCalculations
                         $"({MathNotation.Number(value)})")) + (input.Snapshot.Data.Count > 8 ? @"+\cdots" : ""));
     }
 
+    public static OperationFrame Mean(OperationViewModel operation, int index)
+    {
+        var sum = Sum(operation, index);
+        var input = operation.Inputs[0];
+        var count = input.Snapshot.Data.Count;
+
+        return sum with
+        {
+            Expression = $"{operation.Output.Name} = (Σ elementos de {input.Name}) / {count}",
+            Substitution = $"({sum.Substitution}) / {count}",
+            FormulaLatex = $@"{operation.Output.MathSymbol}=\frac{{\operatorname{{sum}}\left({input.MathSymbol}\right)}}{{{count}}}",
+            SubstitutionLatex = $@"\frac{{{sum.SubstitutionLatex}}}{{{count}}}"
+        };
+    }
+
     public static OperationFrame Transpose(OperationViewModel operation, int index)
     {
         var input = operation.Inputs[0];

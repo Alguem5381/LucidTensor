@@ -15,9 +15,11 @@ public sealed class OperationCatalog
         Register(new SubtractPresentation());
         Register(new MultiplyElementsPresentation());
         Register(new DividePresentation());
+        Register(new DivideGradientPresentation());
         Register(new MatMulPresentation());
         Register(new DotPresentation());
         Register(new SumPresentation());
+        Register(new MeanPresentation());
         Register(new TransposePresentation());
         Register(new ValueTransferPresentation("Seed", "Gradiente inicial", "Gradiente inicial", "1"));
         Register(new ValueTransferPresentation("Broadcast", "Expansão do gradiente", "Gradiente expandido", "↗", "b"));

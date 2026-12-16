@@ -1,3 +1,5 @@
+using LucidTensor.Core.Diagnostics;
+
 namespace LucidTensor.Core;
 
 public sealed partial class Tensor
@@ -88,7 +90,26 @@ public sealed partial class Tensor
             right: b,
             name: "Divide",
             forward: (x, y) => x / y,
-            propagateGradient: g => [g / b, -(g.MultiplyElements(a) / b.Square())]);
+            propagateGradient: g => [g / b, DivideDenominatorGradient(g, a, b)]);
+
+    private static Tensor DivideDenominatorGradient(Tensor gradient, Tensor numerator, Tensor denominator)
+    {
+        var data = new float[gradient.Length];
+
+        for (var index = 0; index < data.Length; index++)
+        {
+            var left = numerator._data[numerator.Rank == 0 ? 0 : index];
+            var right = (double)denominator._data[denominator.Rank == 0 ? 0 : index];
+
+            // Preserve representable gradients when the denominator's square exceeds float's range.
+            data[index] = (float)(-(double)gradient._data[index] * left / (right * right));
+        }
+
+        var result = new Tensor(gradient._shape, data);
+        SnapshotBuilder.Record(result, "DivideGradient", [gradient, numerator, denominator]);
+
+        return result;
+    }
 
     /// <summary>Returns the elementwise product of this tensor and another tensor.</summary>
     /// <param name="other">An operand with the same shape, unless either operand is a rank-zero scalar.</param>

@@ -104,5 +104,10 @@ public sealed partial class Tensor
 
     /// <summary>Returns the arithmetic mean of all elements as a rank-zero tensor.</summary>
     public Tensor Mean()
-        => Sum() / Length;
+    {
+        double sum = _data.Aggregate<float, double>(0, (current, value) => current + value);
+
+        return Record(Scalar((float)(sum / Length)), "Mean", [this],
+            gradient => [ExpandGradient(gradient / Length)]);
+    }
 }
