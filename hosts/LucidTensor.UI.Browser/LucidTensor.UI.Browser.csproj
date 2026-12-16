@@ -14,4 +14,11 @@
     <ProjectReference Include="..\..\src\LucidTensor.UI\LucidTensor.UI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../../src/LucidTensor.UI/Assets/Branding/lucidtensor.svg"
+             Link="wwwroot/lucidtensor.svg"
+             ContentRoot="$(MSBuildProjectDirectory)/../../src/LucidTensor.UI/Assets/Branding/"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

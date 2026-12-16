@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title description">
+    <title id="title">LucidTensor</title>
+    <desc id="description">Duas entradas e uma saída conectadas a um círculo com f linha de x no centro.</desc>
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#F0FBFA" />
+    <g fill="none" stroke="#239BBF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 72 L76 98 M32 184 L76 158 M188 128 H232" />
+        <circle cx="128" cy="128" r="60" />
+    </g>
+    <g fill="none" stroke="#173B4A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M89 148 L95 113 Q97 106 105 109 M88 124 H103" />
+        <path d="M113 107 L109 117" stroke="#239BBF" />
+        <path d="M126 112 Q115 129 123 147" />
+        <path d="M134 121 L147 138 M148 121 L133 138" />
+        <path d="M157 112 Q168 129 158 147" />
+    </g>
+</svg>
