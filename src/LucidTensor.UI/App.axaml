@@ -6,7 +6,7 @@
     <Application.Resources>
         <FontFamily
             x:Key="NunitoFont">
-            avares://LucidTensor.UI/Assets/Fonts#Nunito
+            avares://LucidTensor.UI/Assets/Fonts#Nunito, avares://LucidTensor.UI/Assets/Fonts#DejaVu Sans
         </FontFamily>
     </Application.Resources>
 
