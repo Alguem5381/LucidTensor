@@ -240,6 +240,7 @@ public partial class TrainingViewModel : ViewModelBase
         {
             Debug.WriteLine(exception);
             ErrorMessage = "Não foi possível avaliar: a rede produziu valores inválidos.";
+            TrainingStatus = "Avaliação interrompida.";
         }
     }
 

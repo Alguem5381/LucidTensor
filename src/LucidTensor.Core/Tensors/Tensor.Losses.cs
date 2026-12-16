@@ -70,8 +70,11 @@ public sealed partial class Tensor
                 var index = start + item * stride;
                 var expected = target._data[index];
 
-                if (!float.IsFinite(_data[index]) || !float.IsFinite(expected) || expected < 0 || expected > 1)
-                    throw new ArgumentException("Cross entropy needs finite scores and target probabilities in [0,1].");
+                if (!float.IsFinite(_data[index]))
+                    throw new InvalidOperationException("Cross entropy requires finite scores.");
+
+                if (!float.IsFinite(expected) || expected < 0 || expected > 1)
+                    throw new ArgumentException("Target probabilities must be finite and in [0,1].", nameof(target));
 
                 if (_data[index] > maximum)
                 {

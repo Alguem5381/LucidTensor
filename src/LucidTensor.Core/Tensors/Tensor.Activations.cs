@@ -65,6 +65,7 @@ public sealed partial class Tensor
 
     /// <summary>Normalizes finite scores into probabilities independently along the chosen axis.</summary>
     /// <param name="axis">The zero-based dimension; negative values count from the final dimension.</param>
+    /// <exception cref="InvalidOperationException">This tensor contains nonfinite scores.</exception>
     public Tensor Softmax(int axis = -1)
     {
         axis = NormalizeAxis(_shape, axis);
@@ -82,7 +83,7 @@ public sealed partial class Tensor
                 var value = _data[start + item * stride];
 
                 if (!float.IsFinite(value))
-                    throw new ArgumentException("Softmax requires finite scores.");
+                    throw new InvalidOperationException("Softmax requires finite scores.");
 
                 maximum = MathF.Max(maximum, value);
             }
