@@ -11,7 +11,7 @@ namespace LucidTensor.UI.Views;
 public partial class TrainingView : UserControl
 {
     private TrainingViewModel? _model;
-    private readonly DispatcherTimer _redrawTimer = new() { Interval = TimeSpan.FromMilliseconds(125) };
+    private readonly DispatcherTimer _redrawTimer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(125) };
     private readonly List<Coordinates> _training = [];
     private readonly List<Coordinates> _validation = [];
     private readonly List<Coordinates> _predictions = [];

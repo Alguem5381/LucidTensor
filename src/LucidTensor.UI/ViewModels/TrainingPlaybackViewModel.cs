@@ -19,9 +19,9 @@ namespace LucidTensor.UI.ViewModels;
 public partial class TrainingPlaybackViewModel : ObservableObject
 {
     private readonly OperationCatalog _operations;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly DispatcherTimer _revealTimer = new();
-    private readonly DispatcherTimer _positionTimer = new() { Interval = PlaybackTiming.Camera };
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _revealTimer = new(DispatcherPriority.Input, Dispatcher.UIThread);
+    private readonly DispatcherTimer _positionTimer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = PlaybackTiming.Camera };
     private bool _updateLayout;
 
     [ObservableProperty]

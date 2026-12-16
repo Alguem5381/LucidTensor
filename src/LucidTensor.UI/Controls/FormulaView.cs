@@ -16,7 +16,7 @@ public sealed class FormulaView : UserControl
         AvaloniaProperty.Register<FormulaView, string>(nameof(LaTeX), "");
     private MathView _current = CreateMathView();
     private MathView _previous = CreateMathView();
-    private readonly DispatcherTimer _clearTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private readonly DispatcherTimer _clearTimer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(260) };
 
     public string LaTeX
     {

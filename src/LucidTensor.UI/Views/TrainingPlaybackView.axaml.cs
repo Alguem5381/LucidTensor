@@ -19,7 +19,7 @@ public partial class TrainingPlaybackView : UserControl
     private TrainingPlaybackViewModel? _model;
     private Point? _dragPosition;
     private bool _overlayVisible;
-    private readonly DispatcherTimer _hideOverlayTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private readonly DispatcherTimer _hideOverlayTimer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(260) };
 
     public TrainingPlaybackView()
     {

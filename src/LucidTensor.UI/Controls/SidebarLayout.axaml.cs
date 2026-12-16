@@ -15,7 +15,7 @@ public partial class SidebarLayout : UserControl
     /// <summary>The shared duration for sliding the pane and removing it from keyboard navigation.</summary>
     public static TimeSpan SlideDuration { get; } = TimeSpan.FromMilliseconds(180);
 
-    private readonly DispatcherTimer _hidePaneTimer = new() { Interval = SlideDuration };
+    private readonly DispatcherTimer _hidePaneTimer = new(DispatcherPriority.Input, Dispatcher.UIThread) { Interval = SlideDuration };
 
     /// <summary>Inherits the covered page edges so cameras can frame content without resizing the page.</summary>
     public static readonly AttachedProperty<Thickness> OverlayInsetsProperty =
