@@ -6,9 +6,9 @@ using Avalonia.Android;
 namespace LucidTensor.UI.Android;
 
 [Activity(
-    Label = "LucidTensor.UI.Android",
+    Label = "LucidTensor",
     Theme = "@style/MyTheme.NoActionBar",
-    Icon = "@drawable/icon",
+    Icon = "@drawable/lucidtensor_logo",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public class MainActivity : AvaloniaMainActivity

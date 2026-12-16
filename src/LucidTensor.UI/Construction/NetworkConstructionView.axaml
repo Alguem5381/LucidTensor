@@ -1,0 +1,609 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:construction="using:LucidTensor.UI.Construction"
+    xmlns:data="using:LucidTensor.UI.Data"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    xmlns:models="using:LucidTensor.UI.Models"
+    xmlns:training="using:LucidTensor.UI.Training"
+    x:Class="LucidTensor.UI.Construction.NetworkConstructionView"
+    x:DataType="construction:NetworkConstructionViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#526B78" />
+        </Style>
+
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,4,0,4" />
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Padding" Value="9,10" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate
+            x:Key="NodeChoice"
+            x:DataType="construction:NetworkNodeViewModel">
+            <TextBlock
+                Text="{Binding Name}"
+                TextTrimming="CharacterEllipsis"
+                ToolTip.Tip="{Binding Name}" />
+        </DataTemplate>
+
+        <DataTemplate
+            x:Key="OperationChoice"
+            x:DataType="construction:OperationTool">
+            <TextBlock
+                Text="{Binding Name}"
+                TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <controls:SidebarLayout
+        x:Name="ToolsLayout"
+        PaneTitle="Ferramentas"
+        PanePlacement="Right"
+        PaneWidth="340"
+        IsPaneOpen="{Binding IsToolsOpen, Mode=TwoWay}"
+        Background="#F7FAFA">
+        <controls:SidebarLayout.MainContent>
+            <Grid>
+                <ScrollViewer
+                    x:Name="CanvasScroll"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Auto"
+                    PointerPressed="PanStarted"
+                    PointerMoved="PanMoved"
+                    PointerReleased="DragEnded"
+                    PointerCaptureLost="DragLost">
+                    <Viewbox
+                        Width="{Binding ScaledWidth}"
+                        Height="{Binding ScaledHeight}"
+                        Stretch="Uniform"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top">
+                        <Canvas
+                            x:Name="GraphCanvas"
+                            Width="{Binding CanvasWidth}"
+                            Height="{Binding CanvasHeight}"
+                            Background="#F7FAFA">
+                            <construction:NetworkDraftConnections
+                                Width="{Binding CanvasWidth}"
+                                Height="{Binding CanvasHeight}"
+                                IsHitTestVisible="False" />
+
+                            <ItemsControl
+                                ItemsSource="{Binding Nodes}"
+                                Width="{Binding CanvasWidth}"
+                                Height="{Binding CanvasHeight}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+
+                                <ItemsControl.ItemContainerTheme>
+                                    <ControlTheme
+                                        TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{ReflectionBinding X}" />
+                                        <Setter Property="Canvas.Top" Value="{ReflectionBinding Y}" />
+                                    </ControlTheme>
+                                </ItemsControl.ItemContainerTheme>
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate
+                                        x:DataType="construction:NetworkNodeViewModel">
+                                        <construction:NetworkNodeView
+                                            PointerPressed="NodePressed"
+                                            PointerMoved="NodeMoved"
+                                            PointerReleased="DragEnded"
+                                            PointerCaptureLost="DragLost" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Canvas>
+                    </Viewbox>
+                </ScrollViewer>
+
+                <Panel
+                    IsHitTestVisible="False"
+                    Margin="{Binding (controls:SidebarLayout.OverlayInsets), RelativeSource={RelativeSource Self}}">
+                    <Border
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="56,12,12,12"
+                        Padding="10,6"
+                        CornerRadius="8"
+                        Background="#EDFFFFFF">
+                        <TextBlock
+                            Text="Construção da rede"
+                            FontSize="15"
+                            FontWeight="Bold" />
+                    </Border>
+                </Panel>
+
+                <StackPanel
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="12,55,12,12"
+                    Spacing="7">
+                    <Button
+                        Width="36"
+                        Height="36"
+                        Command="{Binding OrganizeCommand}"
+                        ToolTip.Tip="Organizar rede"
+                        AutomationProperties.Name="Organizar rede">
+                        <controls:AppIcon
+                            Kind="Arrange" />
+                    </Button>
+
+                    <Button
+                        Width="36"
+                        Height="36"
+                        Command="{Binding NewGraphCommand}"
+                        ToolTip.Tip="Nova rede"
+                        AutomationProperties.Name="Nova rede">
+                        <controls:AppIcon
+                            Kind="Add" />
+                    </Button>
+
+                    <controls:ZoomControl
+                        Value="{Binding Zoom, Mode=TwoWay}" />
+                </StackPanel>
+            </Grid>
+        </controls:SidebarLayout.MainContent>
+
+        <controls:SidebarLayout.PaneContent>
+            <Border
+                Background="White">
+                <Grid
+                    RowDefinitions="*,Auto,Auto">
+                    <TabControl
+                        x:Name="ToolTabs"
+                        SelectedIndex="{Binding ToolTab}">
+                        <TabItem
+                            Header="Tensores">
+                            <ScrollViewer
+                                VerticalScrollBarVisibility="Auto">
+                                <StackPanel
+                                    Margin="16"
+                                    Spacing="9">
+                                    <TextBlock
+                                        Text="Criar tensor"
+                                        Classes="section" />
+
+                                    <TextBlock
+                                        Text="Papel na rede"
+                                        Classes="label" />
+
+                                    <ComboBox
+                                        x:Name="RoleSelector"
+                                        ItemsSource="{Binding TensorRoles}"
+                                        SelectedItem="{Binding SelectedRole}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate
+                                                x:DataType="construction:TensorRole">
+                                                <TextBlock
+                                                    Text="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <TextBlock
+                                        Text="Nome (opcional)"
+                                        Classes="label" />
+
+                                    <TextBox
+                                        Text="{Binding TensorName}"
+                                        PlaceholderText="Ex.: Pesos da primeira camada" />
+
+                                    <TextBlock
+                                        Text="Formato"
+                                        Classes="label" />
+
+                                    <TextBox
+                                        x:Name="NewShape"
+                                        Text="{Binding ShapeText}"
+                                        PlaceholderText="Vazio = escalar · 2 3 = matriz" />
+
+                                    <TextBlock
+                                        Text="Uma dimensão cria um vetor; duas criam uma matriz. A entrada recebe valores do conjunto de dados."
+                                        Classes="label"
+                                        TextWrapping="Wrap" />
+
+                                    <StackPanel
+                                        IsVisible="{Binding NeedsInitializer}"
+                                        Spacing="9">
+                                        <TextBlock
+                                            Text="Inicialização"
+                                            Classes="label" />
+
+                                        <ComboBox
+                                            ItemsSource="{Binding Initializers}"
+                                            SelectedItem="{Binding SelectedInitializer}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate
+                                                    x:DataType="construction:TensorInitializer">
+                                                    <TextBlock
+                                                        Text="{Binding Name}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <TextBlock
+                                        Text="{Binding InitializerHelp}"
+                                        Classes="label"
+                                        TextWrapping="Wrap"
+                                        IsVisible="{Binding NeedsInitializer}" />
+
+                                    <TextBlock
+                                        Text="Entradas recebem os valores de cada amostra. Escolha seus campos em Dados."
+                                        Classes="label"
+                                        TextWrapping="Wrap"
+                                        IsVisible="{Binding !NeedsInitializer}" />
+
+                                    <StackPanel
+                                        IsVisible="{Binding NeedsValues}"
+                                        Spacing="5">
+                                        <TextBlock
+                                            Text="{Binding InitialValuesLabel}"
+                                            Classes="label" />
+
+                                        <TextBox
+                                            Text="{Binding ValuesText}"
+                                            PlaceholderText="Ex.: 0.1 0.2 0.3 0.4"
+                                            AcceptsReturn="True"
+                                            MinHeight="60"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <Button
+                                        Content="Adicionar tensor"
+                                        Command="{Binding AddTensorCommand}" />
+
+                                    <TextBlock
+                                        Text="Parâmetros aprendem durante o treinamento. Constantes preservam os valores definidos aqui."
+                                        Classes="label"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <TabItem
+                            Header="Operações">
+                            <ScrollViewer
+                                VerticalScrollBarVisibility="Auto">
+                                <StackPanel
+                                    Margin="16"
+                                    Spacing="9">
+                                    <TextBlock
+                                        Text="Conectar uma operação"
+                                        Classes="section" />
+
+                                    <ComboBox
+                                        ItemsSource="{Binding OperationTools}"
+                                        SelectedItem="{Binding SelectedOperation}"
+                                        ItemTemplate="{StaticResource OperationChoice}" />
+
+                                    <TextBlock
+                                        Text="{Binding SelectedOperation.Description}"
+                                        Classes="label"
+                                        TextWrapping="Wrap" />
+
+                                    <construction:OperationSettingsView
+                                        DataContext="{Binding OperationSettings}" />
+
+                                    <TextBlock
+                                        Text="Nome (opcional)"
+                                        Classes="label" />
+
+                                    <TextBox
+                                        Text="{Binding OperationName}"
+                                        PlaceholderText="Ex.: Projeção" />
+
+                                    <TextBlock
+                                        Text="Entrada 1"
+                                        Classes="label" />
+
+                                    <ComboBox
+                                        ItemsSource="{Binding Nodes}"
+                                        SelectedItem="{Binding FirstOperand}"
+                                        ItemTemplate="{StaticResource NodeChoice}" />
+
+                                    <StackPanel
+                                        IsVisible="{Binding HasSecondOperand}"
+                                        Spacing="5">
+                                        <TextBlock
+                                            Text="Entrada 2"
+                                            Classes="label" />
+
+                                        <ComboBox
+                                            ItemsSource="{Binding Nodes}"
+                                            SelectedItem="{Binding SecondOperand}"
+                                            ItemTemplate="{StaticResource NodeChoice}" />
+                                    </StackPanel>
+
+                                    <Button
+                                        Content="Adicionar operação"
+                                        Command="{Binding AddOperationCommand}" />
+
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <TabItem
+                            Header="Nó">
+                            <ScrollViewer
+                                VerticalScrollBarVisibility="Auto">
+                                <StackPanel
+                                    Margin="16"
+                                    Spacing="9">
+                                    <TextBlock
+                                        Text="Propriedades do nó"
+                                        Classes="section" />
+
+                                    <TextBlock
+                                        Text="Selecione um nó da rede."
+                                        IsVisible="{Binding !HasSelection}"
+                                        Classes="label" />
+
+                                    <StackPanel
+                                        IsVisible="{Binding HasSelection}"
+                                        Spacing="9">
+                                        <TextBlock
+                                            Text="{Binding SelectedKindText}"
+                                            Classes="label" />
+
+                                        <TextBlock
+                                            Text="Nome"
+                                            Classes="label" />
+
+                                        <TextBox
+                                            x:Name="NodeName"
+                                            Text="{Binding Editor.Name}" />
+
+                                        <StackPanel
+                                            IsVisible="{Binding SelectionIsTensor}"
+                                            Spacing="6">
+                                            <TextBlock
+                                                Text="Formato · vazio para escalar"
+                                                Classes="label" />
+
+                                            <TextBox
+                                                Text="{Binding Editor.ShapeText}"
+                                                PlaceholderText="Ex.: 1 2" />
+                                        </StackPanel>
+
+                                        <StackPanel
+                                            IsVisible="{Binding SelectionHasValues}"
+                                            Spacing="6">
+                                            <TextBlock
+                                                Text="Valores iniciais · separados por espaço"
+                                                Classes="label" />
+
+                                            <TextBox
+                                                Text="{Binding Editor.ValuesText}"
+                                                AcceptsReturn="True"
+                                                MinHeight="60"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <StackPanel
+                                            IsVisible="{Binding SelectionIsOperation}"
+                                            Spacing="7">
+                                            <ComboBox
+                                                ItemsSource="{Binding OperationTools}"
+                                                SelectedItem="{Binding Editor.Operation}"
+                                                ItemTemplate="{StaticResource OperationChoice}" />
+
+                                            <construction:OperationSettingsView
+                                                DataContext="{Binding Editor.Settings}" />
+
+                                            <TextBlock
+                                                Text="{Binding Editor.Operation.Description}"
+                                                Classes="label"
+                                                TextWrapping="Wrap" />
+
+                                            <TextBlock
+                                                Text="Entrada 1"
+                                                Classes="label" />
+
+                                            <ComboBox
+                                                ItemsSource="{Binding Nodes}"
+                                                SelectedItem="{Binding Editor.FirstOperand}"
+                                                ItemTemplate="{StaticResource NodeChoice}" />
+
+                                            <StackPanel
+                                                IsVisible="{Binding Editor.HasSecondOperand}"
+                                                Spacing="5">
+                                                <TextBlock
+                                                    Text="Entrada 2"
+                                                    Classes="label" />
+
+                                                <ComboBox
+                                                    ItemsSource="{Binding Nodes}"
+                                                    SelectedItem="{Binding Editor.SecondOperand}"
+                                                    ItemTemplate="{StaticResource NodeChoice}" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <Button
+                                            Content="Salvar alterações do nó"
+                                            Command="{Binding SaveNodeCommand}" />
+
+                                        <Button
+                                            Content="{Binding OutputActionText}"
+                                            Command="{Binding SetOutputCommand}" />
+
+                                        <Button
+                                            Content="Remover nó"
+                                            Command="{Binding RemoveCommand}"
+                                            ToolTip.Tip="{Binding RemoveHint}" />
+
+                                        <TextBlock
+                                            Text="{Binding RemoveHint}"
+                                            Classes="label"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <TabItem
+                            Header="Treino">
+                            <ScrollViewer
+                                VerticalScrollBarVisibility="Auto">
+                                <StackPanel
+                                    Margin="16"
+                                    Spacing="10"
+                                    IsEnabled="{Binding Data.CanEdit}">
+                                    <TextBlock
+                                        Text="Como a rede aprende"
+                                        Classes="section" />
+
+                                    <TextBlock
+                                        Text="Os dados fornecem um alvo para cada saída da rede."
+                                        TextWrapping="Wrap"
+                                        FontSize="12" />
+
+                                    <TextBlock
+                                        Text="Função de erro por saída"
+                                        Classes="section" />
+
+                                    <ItemsControl
+                                        ItemsSource="{Binding Data.OutputBindings}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate
+                                                x:DataType="data:TensorDataBindingViewModel">
+                                                <training:OutputLossSettingsView />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <training:OptimizerSettingsView
+                                        DataContext="{Binding Workspace.OptimizerSettings}" />
+
+                                    <TextBlock
+                                        Text="Taxa de aprendizagem"
+                                        Classes="label" />
+
+                                    <TextBox
+                                        Text="{Binding LearningRate}" />
+
+                                    <TextBlock
+                                        Text="Dados e previsão"
+                                        Classes="section" />
+
+                                    <TextBlock
+                                        Text="{Binding DataMessage}"
+                                        Classes="label"
+                                        TextWrapping="Wrap" />
+
+                                    <TextBlock
+                                        Text="Alterar a estrutura, os dados ou a divisão reinicia os parâmetros ao aplicar. Trocar o otimizador reinicia seu estado; continuar o treino o preserva."
+                                        TextWrapping="Wrap"
+                                        FontSize="12" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <TabItem
+                            Header="Dados">
+                            <data:DatasetView
+                                DataContext="{Binding Data}" />
+                        </TabItem>
+                    </TabControl>
+
+                    <StackPanel
+                        Grid.Row="1"
+                        Margin="12,6"
+                        Spacing="5">
+                        <Expander
+                            x:Name="ConfigurationIssuesPanel"
+                            Classes="compact"
+                            Header="{Binding ConfigurationSummary}"
+                            IsVisible="{Binding HasConfigurationIssues}"
+                            IsExpanded="{Binding ShowConfigurationIssues}"
+                            HorizontalAlignment="Stretch"
+                            FontSize="12">
+                            <ScrollViewer
+                                MaxHeight="140"
+                                VerticalScrollBarVisibility="Auto">
+                                <ItemsControl
+                                    ItemsSource="{Binding ConfigurationIssues}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate
+                                            x:DataType="models:ConfigurationIssue">
+                                            <TextBlock
+                                                Text="{Binding Message}"
+                                                Margin="0,6"
+                                                TextWrapping="Wrap"
+                                                FontSize="11" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Expander>
+
+                        <TextBlock
+                            Text="Configuração pronta para aplicar."
+                            IsVisible="{Binding ShowReadyMessage}"
+                            FontSize="11" />
+
+                        <TextBlock
+                            Text="{Binding StatusMessage}"
+                            IsVisible="{Binding HasStatusMessage}"
+                            TextWrapping="Wrap"
+                            FontSize="11"
+                            MaxHeight="64"
+                            ToolTip.Tip="{Binding StatusMessage}" />
+
+                        <ProgressBar
+                            IsIndeterminate="True"
+                            Height="3"
+                            IsVisible="{Binding Data.IsBusy}" />
+
+                        <Button
+                            Content="Cancelar"
+                            Command="{Binding Data.CancelCommand}"
+                            IsVisible="{Binding Data.IsBusy}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Row="2"
+                        Margin="16,8,16,16"
+                        Spacing="8">
+                        <Button
+                            Content="Validar rede"
+                            Command="{Binding ValidateCommand}" />
+
+                        <Button
+                            x:Name="ApplyNetwork"
+                            Content="Aplicar rede e dados"
+                            Command="{Binding ApplyCommand}"
+                            ToolTip.Tip="Alterar a estrutura, os dados ou a divisão reinicia os parâmetros. Reaplicar a mesma configuração preserva os pesos e inicia um novo histórico."
+                            Background="#239BBF"
+                            Foreground="White" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </controls:SidebarLayout.PaneContent>
+    </controls:SidebarLayout>
+</UserControl>

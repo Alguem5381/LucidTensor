@@ -1,0 +1,241 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:LucidTensor.UI.Controls"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    x:Class="LucidTensor.UI.Controls.CalculationOverlay"
+    x:DataType="controls:CalculationOverlayViewModel">
+    <StackPanel
+        Spacing="10">
+        <TextBlock
+            Text="{Binding StepDescription}"
+            FontWeight="Bold"
+            FontSize="14"
+            TextWrapping="Wrap" />
+
+        <TextBlock
+            Text="{Binding CalculationCaption}"
+            TextWrapping="Wrap"
+            FontSize="11"
+            Foreground="#637584" />
+
+        <StackPanel
+            IsVisible="{Binding HasRule}"
+            Spacing="10">
+            <TextBlock
+                Text="Operação na propagação"
+                FontSize="12"
+                FontWeight="Bold" />
+
+            <Viewbox
+                Stretch="Uniform"
+                StretchDirection="DownOnly">
+                <controls:FormulaView
+                    LaTeX="{Binding ForwardEquationLatex}"
+                    FontSize="17" />
+            </Viewbox>
+        </StackPanel>
+
+        <Border
+            Height="1"
+            Background="#D9E8E5" />
+
+        <TextBlock
+            Text="Detalhes do cálculo"
+            FontSize="12"
+            FontWeight="Bold" />
+
+        <ItemsControl
+            ItemsSource="{Binding CalculationDetails}"
+            IsVisible="{Binding HasCalculationDetails}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate
+                    x:DataType="controls:FormulaLineViewModel">
+                    <ScrollViewer
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        Padding="0,0,0,5"
+                        Margin="0,0,0,8">
+                        <controls:FormulaView
+                            LaTeX="{Binding Latex}"
+                            FontSize="16" />
+                    </ScrollViewer>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled"
+            Padding="0,0,0,5">
+            <controls:FormulaView
+                LaTeX="{Binding FormulaLatex}"
+                FontSize="17" />
+        </ScrollViewer>
+
+        <TextBlock
+            Text="Valores da célula em foco"
+            FontSize="11"
+            Foreground="#637584"
+            IsVisible="{Binding HasNumeric}" />
+
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled"
+            Padding="0,0,0,5"
+            IsVisible="{Binding HasNumeric}">
+            <controls:FormulaView
+                LaTeX="{Binding NumericLatex}"
+                FontSize="17" />
+        </ScrollViewer>
+
+        <Viewbox
+            MinHeight="80"
+            Stretch="Uniform"
+            StretchDirection="DownOnly">
+            <controls:FormulaView
+                LaTeX="{Binding ResultLatex}"
+                FontSize="18" />
+        </Viewbox>
+
+        <TextBlock
+            Text="{Binding Detail}"
+            IsVisible="{Binding HasDetail}"
+            Foreground="#526877"
+            FontSize="12"
+            TextWrapping="Wrap" />
+
+        <StackPanel
+            IsVisible="{Binding HasRule}"
+            Spacing="10">
+            <TextBlock
+                Text="Regra da retropropagação"
+                FontSize="12"
+                FontWeight="Bold" />
+
+            <TextBlock
+                Text="{Binding RuleDescription}"
+                FontSize="11"
+                TextWrapping="Wrap"
+                Foreground="#637584" />
+
+            <ItemsControl
+                ItemsSource="{Binding Rules}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate
+                        x:DataType="controls:FormulaLineViewModel">
+                        <Viewbox
+                            Stretch="Uniform"
+                            StretchDirection="DownOnly"
+                            Margin="0,0,0,5">
+                            <controls:FormulaView
+                                LaTeX="{Binding Latex}"
+                                FontSize="17" />
+                        </Viewbox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock
+                Text="Parte da regra em execução"
+                FontSize="12"
+                FontWeight="Bold" />
+
+            <TextBlock
+                Text="{Binding ContributionLegend}"
+                TextWrapping="Wrap"
+                FontSize="11"
+                Foreground="#637584" />
+
+            <TextBlock
+                Text="{Binding DerivativeRole}"
+                TextWrapping="Wrap"
+                FontSize="11" />
+
+            <ItemsControl
+                ItemsSource="{Binding Contributions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate
+                        x:DataType="controls:FormulaLineViewModel">
+                        <Viewbox
+                            Stretch="Uniform"
+                            StretchDirection="DownOnly"
+                            Margin="0,0,0,5">
+                            <controls:FormulaView
+                                LaTeX="{Binding Latex}"
+                                FontSize="17" />
+                        </Viewbox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <TextBlock
+            Text="Símbolos usados nesta conta"
+            FontSize="12"
+            FontWeight="Bold" />
+
+        <ItemsControl
+            ItemsSource="{Binding Operands}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate
+                    x:DataType="vm:TensorViewModel">
+                    <Grid
+                        ColumnDefinitions="100,*"
+                        ColumnSpacing="8"
+                        Margin="0,0,0,4">
+                        <Viewbox
+                            Stretch="Uniform"
+                            StretchDirection="DownOnly"
+                            HorizontalAlignment="Left"
+                            MaxHeight="48">
+                            <controls:FormulaView
+                                LaTeX="{Binding MathSymbol}"
+                                FontSize="14" />
+                        </Viewbox>
+
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Name}"
+                            FontSize="11"
+                            TextWrapping="Wrap"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel
+            IsVisible="{Binding HasRule}"
+            Spacing="8">
+            <Border
+                Height="1"
+                Background="#D9E8E5" />
+
+            <TextBlock
+                Text="Regra local da operação"
+                FontSize="12"
+                FontWeight="Bold" />
+
+            <TextBlock
+                Text="Esta expressão descreve como a saída varia quando suas entradas variam. Combinada ao gradiente recebido, ela dá a regra da retropropagação acima."
+                FontSize="11"
+                Foreground="#637584"
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                Text="{Binding LocalDerivativeDescription}"
+                FontSize="11"
+                TextWrapping="Wrap"
+                Foreground="#637584" />
+
+            <Viewbox
+                Stretch="Uniform"
+                StretchDirection="DownOnly">
+                <controls:FormulaView
+                    LaTeX="{Binding LocalDerivativeLatex}"
+                    FontSize="17" />
+            </Viewbox>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -4,6 +4,8 @@
     <OutputType>Exe</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
+    <!-- Mantém os tipos acessados por reflexão na validação e nas fórmulas. -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,4 +16,11 @@
     <ProjectReference Include="..\..\src\LucidTensor.UI\LucidTensor.UI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../../src/LucidTensor.UI/Assets/Branding/lucidtensor.svg"
+             Link="wwwroot/lucidtensor.svg"
+             ContentRoot="$(MSBuildProjectDirectory)/../../src/LucidTensor.UI/Assets/Branding/"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

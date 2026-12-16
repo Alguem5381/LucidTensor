@@ -1,0 +1,296 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- PALETA -->
+    <Styles.Resources>
+        <SolidColorBrush
+            x:Key="PrimaryColor"
+            Color="#49C6E5" />
+
+        <SolidColorBrush
+            x:Key="SecondaryColor"
+            Color="#54DEFD" />
+
+        <SolidColorBrush
+            x:Key="BackgroundColor"
+            Color="#FFFBFA" />
+
+        <SolidColorBrush
+            x:Key="BorderColor"
+            Color="#8BD7D2" />
+
+        <SolidColorBrush
+            x:Key="AccentColor"
+            Color="#00BD9D" />
+
+        <SolidColorBrush
+            x:Key="TextColor"
+            Color="#1E293B" />
+
+        <!-- versões suaves -->
+        <SolidColorBrush
+            x:Key="PrimarySoft"
+            Color="#3349C6E5" />
+
+        <SolidColorBrush
+            x:Key="SecondarySoft"
+            Color="#3354DEFD" />
+
+        <SolidColorBrush
+            x:Key="BorderSoft"
+            Color="#558BD7D2" />
+    </Styles.Resources>
+
+    <Design.PreviewWith>
+        <Border
+            Padding="34"
+            Background="{DynamicResource BackgroundColor}">
+            <Slider
+                Classes="velocidade"
+                Width="200"
+                Height="40"
+                Value="50" />
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- ===================================================== -->
+
+    <!-- SLIDER -->
+
+    <!-- ===================================================== -->
+    <Style Selector="Slider.velocidade">
+        <Setter Property="Margin" Value="20,0" />
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="100" />
+    </Style>
+
+    <!-- Parte preenchida -->
+    <Style Selector="Slider.velocidade /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Background" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <!-- Parte ainda não preenchida -->
+    <Style Selector="Slider.velocidade /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="Background" Value="{DynamicResource BorderSoft}" />
+    </Style>
+
+    <!-- Bolinha -->
+    <Style Selector="Slider.velocidade /template/ Thumb">
+        <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="MinWidth" Value="14" />
+        <Setter Property="MinHeight" Value="14" />
+    </Style>
+
+    <!-- ===================================================== -->
+
+    <!-- TEXTBOX -->
+
+    <!-- ===================================================== -->
+    <Style Selector="TextBox">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="Background" Value="{DynamicResource BackgroundColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <!-- CAMPOS DE ENTRADA -->
+    <Style Selector="TextBox.entrada">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- CAMPOS MENORES -->
+    <Style Selector="TextBox.entradaPequena">
+        <Setter Property="Margin" Value="40,0" />
+    </Style>
+
+    <!-- ===================================================== -->
+
+    <!-- BUTTON -->
+
+    <!-- ===================================================== -->
+    <Style Selector="Button">
+        <Setter Property="Background" Value="{DynamicResource BackgroundColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}">
+                    <ContentPresenter
+                        Content="{TemplateBinding Content}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- Hover geral -->
+    <Style Selector="Button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SecondarySoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <!-- BOTÕES DE AÇÃO -->
+    <Style Selector="Button.acao">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Button.acao:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <!-- BOTÃO ADICIONAR -->
+    <Style Selector="Button.adicionar">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+    </Style>
+
+    <Style Selector="Button.adicionar:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SecondaryColor}" />
+    </Style>
+
+    <!-- ===================================================== -->
+
+    <!-- TEXTOS -->
+
+    <!-- ===================================================== -->
+
+    <!-- RÓTULOS DOS CAMPOS -->
+    <Style Selector="TextBlock.rotulo">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="0,5" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+    </Style>
+
+    <!-- TÍTULOS CENTRALIZADOS -->
+    <Style Selector="TextBlock.tituloCampo">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+    </Style>
+
+    <!-- TEXTO LENTO/RÁPIDO -->
+    <Style Selector="TextBlock.indicadorVelocidade">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+    </Style>
+
+    <!-- ===================================================== -->
+
+    <!-- BORDAS / ESTRUTURA -->
+
+    <!-- ===================================================== -->
+
+    <!-- LINHAS PRINCIPAIS -->
+    <Style Selector="Border.estrutura">
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <!-- LINHAS INTERNAS -->
+    <Style Selector="Border.interno">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- CABEÇALHOS -->
+    <Style Selector="Border.cabecalho">
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Background" Value="{DynamicResource PrimarySoft}" />
+    </Style>
+
+    <!-- FUNDO SUAVE -->
+    <Style Selector="Border.suave">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="Background" Value="{DynamicResource BorderSoft}" />
+    </Style>
+
+    <!-- ===================================================== -->
+
+    <!-- MENU -->
+
+    <!-- ===================================================== -->
+    <Style Selector="RadioButton.selecao">
+        <Setter Property="Background" Value="{DynamicResource BackgroundColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="25" />
+        <Setter Property="Height" Value="90" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
+                    <ContentPresenter
+                        Content="{TemplateBinding Content}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- Selecionado -->
+    <Style Selector="RadioButton.selecao:checked">
+        <Setter Property="Background" Value="{DynamicResource PrimaryColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <!-- Hover -->
+    <Style Selector="RadioButton.selecao:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SecondarySoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <!-- Selecionado + hover -->
+    <Style Selector="RadioButton.selecao:checked:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SecondaryColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryColor}" />
+    </Style>
+
+    <Style Selector="Button:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <Style Selector="RadioButton.selecao:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+</Styles>

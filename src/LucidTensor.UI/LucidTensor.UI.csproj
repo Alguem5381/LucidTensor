@@ -3,8 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
-  
+
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
@@ -18,5 +19,11 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="ScottPlot.Avalonia" />
+    <PackageReference Include="Sylinko.CSharpMath.Avalonia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LucidTensor.Core/LucidTensor.Core.csproj" />
+    <ProjectReference Include="../LucidTensor.IO/LucidTensor.IO.csproj" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,5 @@
+using LucidTensor.Core.Diagnostics;
+
 namespace LucidTensor.Core;
 
 public sealed partial class Tensor
@@ -14,9 +16,9 @@ public sealed partial class Tensor
 
         var leftIsScalar = left.Rank == 0;
         var rightIsScalar = right.Rank == 0;
-        var shapesMatch = left.Shape.SequenceEqual(right.Shape);
+        var shapesAreCompatible = leftIsScalar || rightIsScalar || left.HasSameShape(right);
 
-        if (!shapesMatch && !leftIsScalar && !rightIsScalar)
+        if (!shapesAreCompatible)
             throw new ArgumentException("Elementwise shapes must match, except for rank-zero scalars.");
 
         // O escalar acompanha o shape do outro operando.
@@ -63,6 +65,7 @@ public sealed partial class Tensor
         return gradient;
     }
 
+    /// <summary>Adds elementwise. Shapes must match unless one operand is a rank-zero scalar.</summary>
     public static Tensor operator +(Tensor a, Tensor b)
         => Binary(
             left: a,
@@ -71,6 +74,7 @@ public sealed partial class Tensor
             forward: (x, y) => x + y,
             propagateGradient: g => [g, g]);
 
+    /// <summary>Subtracts elementwise. Shapes must match unless one operand is a rank-zero scalar.</summary>
     public static Tensor operator -(Tensor a, Tensor b)
         => Binary(
             left: a,
@@ -79,14 +83,36 @@ public sealed partial class Tensor
             forward: (x, y) => x - y,
             propagateGradient: g => [g, -g]);
 
+    /// <summary>Divides elementwise. Shapes must match unless one operand is a rank-zero scalar.</summary>
     public static Tensor operator /(Tensor a, Tensor b)
         => Binary(
             left: a,
             right: b,
             name: "Divide",
             forward: (x, y) => x / y,
-            propagateGradient: g => [g / b, -(g.MultiplyElements(a) / b.Square())]);
+            propagateGradient: g => [g / b, DivideDenominatorGradient(g, a, b)]);
 
+    private static Tensor DivideDenominatorGradient(Tensor gradient, Tensor numerator, Tensor denominator)
+    {
+        var data = new float[gradient.Length];
+
+        for (var index = 0; index < data.Length; index++)
+        {
+            var left = numerator._data[numerator.Rank == 0 ? 0 : index];
+            var right = (double)denominator._data[denominator.Rank == 0 ? 0 : index];
+
+            // Preserve representable gradients when the denominator's square exceeds float's range.
+            data[index] = (float)(-(double)gradient._data[index] * left / (right * right));
+        }
+
+        var result = new Tensor(gradient._shape, data);
+        SnapshotBuilder.Record(result, "DivideGradient", [gradient, numerator, denominator]);
+
+        return result;
+    }
+
+    /// <summary>Returns the elementwise product of this tensor and another tensor.</summary>
+    /// <param name="other">An operand with the same shape, unless either operand is a rank-zero scalar.</param>
     public Tensor MultiplyElements(Tensor other)
         => Binary(
             left: this,
@@ -95,19 +121,29 @@ public sealed partial class Tensor
             forward: (x, y) => x * y,
             propagateGradient: g => [g.MultiplyElements(other), g.MultiplyElements(this)]);
 
+    /// <summary>Returns the square of each element, preserving the shape.</summary>
     public Tensor Square() => MultiplyElements(this);
 
+    /// <summary>Adds a scalar to every element.</summary>
     public static Tensor operator +(Tensor a, float b) => a + Scalar(b);
+    /// <summary>Adds a scalar to every element.</summary>
     public static Tensor operator +(float a, Tensor b) => Scalar(a) + b;
 
+    /// <summary>Subtracts a scalar from every element.</summary>
     public static Tensor operator -(Tensor a, float b) => a - Scalar(b);
+    /// <summary>Subtracts every tensor element from a scalar.</summary>
     public static Tensor operator -(float a, Tensor b) => Scalar(a) - b;
 
+    /// <summary>Multiplies every element by a scalar.</summary>
     public static Tensor operator *(Tensor a, float b) => a.MultiplyElements(Scalar(b));
+    /// <summary>Multiplies every element by a scalar.</summary>
     public static Tensor operator *(float a, Tensor b) => b * a;
 
+    /// <summary>Divides every element by a scalar.</summary>
     public static Tensor operator /(Tensor a, float b) => a / Scalar(b);
+    /// <summary>Divides a scalar by each tensor element.</summary>
     public static Tensor operator /(float a, Tensor b) => Scalar(a) / b;
 
+    /// <summary>Negates every element, preserving the shape.</summary>
     public static Tensor operator -(Tensor a) => a * -1f;
 }

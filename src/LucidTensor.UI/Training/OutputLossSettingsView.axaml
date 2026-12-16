@@ -1,0 +1,56 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:data="using:LucidTensor.UI.Data"
+    xmlns:training="using:LucidTensor.UI.Training"
+    x:Class="LucidTensor.UI.Training.OutputLossSettingsView"
+    x:DataType="data:TensorDataBindingViewModel">
+    <StackPanel
+        Spacing="6"
+        Margin="0,0,0,12">
+        <TextBlock
+            Text="{Binding Name}"
+            FontWeight="SemiBold" />
+
+        <ComboBox
+            ItemsSource="{Binding LossChoices}"
+            SelectedItem="{Binding SelectedLoss}"
+            HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+                <DataTemplate
+                    x:DataType="training:LossChoice">
+                    <TextBlock
+                        Text="{Binding Name}"
+                        TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock
+            Text="{Binding SelectedLoss.Description}"
+            Classes="label"
+            TextWrapping="Wrap" />
+
+        <StackPanel
+            IsVisible="{Binding IsHuber}"
+            Spacing="5">
+            <TextBlock
+                Text="Delta · transição entre quadrático e linear"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding HuberDelta}" />
+        </StackPanel>
+
+        <StackPanel
+            IsVisible="{Binding IsMulticlass}"
+            Spacing="5">
+            <TextBlock
+                Text="Dimensão das classes · −1 para a última"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding ClassAxis}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

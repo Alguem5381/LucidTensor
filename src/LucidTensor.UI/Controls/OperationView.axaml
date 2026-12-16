@@ -1,0 +1,50 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LucidTensor.UI.ViewModels"
+    x:Class="LucidTensor.UI.Controls.OperationView"
+    x:DataType="vm:OperationViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.operation.active">
+            <Setter Property="Background" Value="#D4F8EF" />
+            <Setter Property="BorderBrush" Value="#00A78B" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border
+        Classes="operation"
+        Classes.active="{Binding IsActive}"
+        Width="{Binding Width}"
+        Height="{Binding Height}"
+        Background="#F1F6F6"
+        BorderBrush="#8BD7D2"
+        BorderThickness="2"
+        CornerRadius="12"
+        ToolTip.Tip="{Binding DisplayName}">
+        <Border.Transitions>
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" />
+
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+            </Transitions>
+        </Border.Transitions>
+
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="2">
+            <TextBlock
+                Text="{Binding Label}"
+                FontSize="20"
+                HorizontalAlignment="Center" />
+
+            <TextBlock
+                Text="{Binding DisplayName}"
+                FontSize="9"
+                MaxWidth="86"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                HorizontalAlignment="Center" />
+        </StackPanel>
+    </Border>
+</UserControl>

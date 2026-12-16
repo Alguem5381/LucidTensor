@@ -1,18 +1,28 @@
 namespace LucidTensor.Core;
 
-/// <summary>One forward execution, including constant operands needed by its derivative.</summary>
+/// <summary>A recorded operation and the inputs used to compute its derivatives.</summary>
 public sealed class OperationRecord
 {
     private Func<Tensor, Tensor[]>? _propagateGradient;
     private readonly int[] _versions;
 
+    /// <summary>The operation name, such as Add or MatMul.</summary>
     public string Name { get; }
+    /// <summary>The network node that produced this calculation, or null when unknown.</summary>
+    public Guid? SourceNodeId { get; internal set; }
+    /// <summary>The operands in operation order, including constants and repeated references. Empty after release.</summary>
     public IReadOnlyList<Tensor> Inputs { get; private set; }
+    /// <summary>Whether the saved inputs and derivative have been discarded, preventing another backward pass.</summary>
     public bool IsReleased => _propagateGradient is null;
 
-    internal OperationRecord(string name, Tensor[] inputs, Func<Tensor, Tensor[]> propagateGradient)
+    /// <summary>The immutable options used by the forward calculation.</summary>
+    public OperationOptions Options { get; }
+
+    internal OperationRecord(string name, Tensor[] inputs, Func<Tensor, Tensor[]> propagateGradient,
+        OperationOptions? options = null)
     {
         Name = name;
+        Options = options ?? OperationOptions.Default;
         Inputs = Array.AsReadOnly(inputs);
 
         _versions = [.. inputs.Select(input => input.Version)];

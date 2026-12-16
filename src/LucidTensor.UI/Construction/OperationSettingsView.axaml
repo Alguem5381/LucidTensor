@@ -1,0 +1,36 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:construction="using:LucidTensor.UI.Construction"
+    x:Class="LucidTensor.UI.Construction.OperationSettingsView"
+    x:DataType="construction:OperationSettingsViewModel">
+    <StackPanel
+        Spacing="7">
+        <StackPanel
+            IsVisible="{Binding HasAxis}"
+            Spacing="5">
+            <TextBlock
+                Text="Dimensão das classes"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding Axis}" />
+
+            <TextBlock
+                Text="Em matrizes: 0 normaliza cada coluna; 1, cada linha. −1 usa a última dimensão."
+                Classes="label"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel
+            IsVisible="{Binding HasNegativeSlope}"
+            Spacing="5">
+            <TextBlock
+                Text="Inclinação para valores negativos"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding NegativeSlope}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

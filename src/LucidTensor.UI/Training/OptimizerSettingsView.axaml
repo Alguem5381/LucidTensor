@@ -1,0 +1,67 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:training="using:LucidTensor.UI.Training"
+    x:Class="LucidTensor.UI.Training.OptimizerSettingsView"
+    x:DataType="training:OptimizerSettingsViewModel">
+    <StackPanel
+        Spacing="7">
+        <TextBlock
+            Text="Otimizador"
+            Classes="label" />
+
+        <ComboBox
+            ItemsSource="{Binding Choices}"
+            SelectedItem="{Binding Selected}"
+            HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+                <DataTemplate
+                    x:DataType="training:OptimizerChoice">
+                    <TextBlock
+                        Text="{Binding Name}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock
+            Text="{Binding Description}"
+            Classes="label"
+            TextWrapping="Wrap" />
+
+        <StackPanel
+            IsVisible="{Binding HasMomentum}"
+            Spacing="5">
+            <TextBlock
+                Text="Momentum · de 0 a menos que 1"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding Momentum}" />
+        </StackPanel>
+
+        <StackPanel
+            IsVisible="{Binding HasMoments}"
+            Spacing="5">
+            <TextBlock
+                Text="Beta 1 · média dos gradientes"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding Beta1}" />
+
+            <TextBlock
+                Text="Beta 2 · média dos quadrados"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding Beta2}" />
+
+            <TextBlock
+                Text="Epsilon · estabiliza a divisão"
+                Classes="label" />
+
+            <TextBox
+                Text="{Binding Epsilon}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
