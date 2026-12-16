@@ -1,0 +1,61 @@
+name: Publicar versão web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilar versão web
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Preparar o .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.116
+
+      - name: Instalar as ferramentas WebAssembly
+        run: dotnet workload install wasm-tools --version 10.0.102
+
+      - name: Publicar os arquivos estáticos
+        run: dotnet publish hosts/LucidTensor.UI.Browser/LucidTensor.UI.Browser.csproj -c Release -o artifacts/browser
+
+      - name: Preparar o conteúdo do site
+        run: |
+          test -s artifacts/browser/wwwroot/index.html
+          test -s artifacts/browser/wwwroot/lucidtensor.svg
+          touch artifacts/browser/wwwroot/.nojekyll
+
+      - name: Guardar os arquivos do site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: artifacts/browser/wwwroot
+          include-hidden-files: true
+
+  deploy:
+    name: Publicar no GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Preparar o GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Publicar o site
+        id: deployment
+        uses: actions/deploy-pages@v4
