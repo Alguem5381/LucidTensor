@@ -23,6 +23,9 @@ jobs:
         with:
           dotnet-version: 10.0.116
 
+      - name: Selecionar a versão do SDK
+        run: dotnet new globaljson --sdk-version 10.0.116 --roll-forward disable
+
       - name: Instalar as ferramentas WebAssembly
         run: dotnet workload install wasm-tools --version 10.0.102
 
