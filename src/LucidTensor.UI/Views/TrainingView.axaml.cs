@@ -26,6 +26,9 @@ public partial class TrainingView : UserControl
     public TrainingView()
     {
         InitializeComponent();
+        GraficoPlot.UserInputProcessor.DoubleLeftClickBenchmark(false);
+        PredictionsPlot.UserInputProcessor.DoubleLeftClickBenchmark(false);
+
         _trainingSeries = AddSeries(GraficoPlot.Plot, _training, "Treino", "#168CA7", true);
         _validationSeries = AddSeries(GraficoPlot.Plot, _validation, "Validação", "#B56B25", true);
         GraficoPlot.Plot.XLabel("Época");
